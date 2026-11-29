@@ -32,7 +32,7 @@ function openDatabase(): Promise<IDBDatabase> {
 }
 
 export function imageDataUrlToBlob(dataUrl: string): Blob {
-  const match = /^data:(image\\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
   if (!match) throw new Error('Geçersiz görüntü verisi.');
   const binary = atob(match[2]);
   const bytes = new Uint8Array(binary.length);
