@@ -1,7 +1,12 @@
 
 import { useMemo, useState } from 'react';
 import { cards, cardsByKey } from '../data/catalog';
-import { recommend } from '../engine/recommend';
+import { recommendWithExamples } from '../engine/recommend';
+import { loadDataset } from '../learning/dataset';
+import type { ReplayExample } from '../learning/types';
+import ReplayLab from './ReplayLab';
+import VisionModelLab from './VisionModelLab';
+import MatchStatePanel from './MatchStatePanel';
 import type { Card, MatchState } from '../engine/types';
 
 const DEFAULT_DECK = ['knight', 'archers', 'fireball', 'giant', 'cannon', 'minions', 'musketeer', 'zap'];
@@ -19,6 +24,8 @@ export default function App() {
 
   const [deck, setDeck] = useState<string[]>(DEFAULT_DECK);
   const [query, setQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'strategy' | 'replay' | 'state' | 'vision'>('strategy');
+  const [trainingExamples, setTrainingExamples] = useState<ReplayExample[]>(() => loadDataset().examples);
 
   const [hand, setHand] = useState([
     'knight',
@@ -45,7 +52,7 @@ export default function App() {
     pressure
   }), [ownElixir, opponentElixir, pressure, phase, hand, deckCards]);
 
-  const suggestions = useMemo(() => recommend(state), [state]);
+  const suggestions = useMemo(() => recommendWithExamples(state, trainingExamples), [state, trainingExamples]);
 
   const visibleCards = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('tr');
@@ -89,10 +96,17 @@ export default function App() {
 
       <section className="notice">
         <strong>Geliştirme prototipi</strong>
-        <span>Uygulama canlı oyuna bağlanmaz. Analizler mevcut kart kataloğu ve strateji kurallarıyla üretilir.</span>
+        <span>Uygulama canlı oyuna bağlanmaz. Etiketli maç örnekleri varsa öğrenilmiş kararlar kullanılır; yoksa başlangıç strateji kuralları devrededir.</span>
       </section>
 
-      <div className="layout">
+      <nav className="app-tabs" aria-label="Uygulama bölümleri">
+        <button className={activeTab === 'strategy' ? 'active' : ''} onClick={() => setActiveTab('strategy')}>Strateji laboratuvarı</button>
+        <button className={activeTab === 'replay' ? 'active' : ''} onClick={() => setActiveTab('replay')}>Maç analizi ve öğrenme</button>
+        <button className={activeTab === 'state' ? 'active' : ''} onClick={() => setActiveTab('state')}>Maç durumu</button>
+        <button className={activeTab === 'vision' ? 'active' : ''} onClick={() => setActiveTab('vision')}>Model testi</button>
+      </nav>
+
+      {activeTab === 'vision' ? <VisionModelLab /> : activeTab === 'state' ? <MatchStatePanel /> : activeTab === 'strategy' ? <div className="layout">
         <section className="panel">
           <h2>Maç durumunu gir</h2>
 
@@ -205,7 +219,7 @@ export default function App() {
             <p>Seçili el kartı: {hand.length}/4</p>
           </div>
         </section>
-      </div>
+      </div> : <ReplayLab onExamplesChange={setTrainingExamples} />}
 
       <footer>
         Clash Royale AI · Bağımsız strateji analiz aracı · Hesap otomasyonu içermez
