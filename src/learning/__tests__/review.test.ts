@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { appendVerifiedReplayEvent, createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../review';
 import { validateReplayEvents } from '../validate';
+import { importReplayEvents } from '../import';
 const input = { sourceId: 'ian77-hog-26-long-gameplay', matchId: 'match-1', timestampMs: 12500, player: 'blue' as const, cardKey: 'hog-rider', elixirBefore: 8 };
 describe('human-reviewed card events', () => {
  it('creates a timestamped human-verified card-play event', () => { expect(createVerifiedCardPlayEvent(input)).toMatchObject({ timestampMs: 12500, type: 'card-play', cardKey: 'hog-rider', annotation: 'human-verified' }); });
