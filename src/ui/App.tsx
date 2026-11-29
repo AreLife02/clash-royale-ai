@@ -94,7 +94,7 @@ export default function App() {
 
       <section className="notice">
         <strong>Geliştirme prototipi</strong>
-        <span>Uygulama canlı oyuna bağlanmaz. Analizler mevcut kart kataloğu ve strateji kurallarıyla üretilir.</span>
+        <span>Uygulama canlı oyuna bağlanmaz. Etiketli maç örnekleri varsa öğrenilmiş kararlar kullanılır; yoksa başlangıç strateji kuralları devrededir.</span>
       </section>
 
       <nav className="app-tabs" aria-label="Uygulama bölümleri">
