@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { cards } from '../data/catalog';
 import { replaySources } from '../learning/sources';
 import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
@@ -41,12 +41,13 @@ function timestampLabel(timestampMs: number): string {
 }
 
 export default function CardVisionLab({
-  frames, selectedFrame, existingEvents, onVerifiedEvent
+  frames, selectedFrame, existingEvents, onVerifiedEvent, analysisScopeKey
 }: {
   frames: Frame[];
   selectedFrame: Frame | null;
   existingEvents: ReplayEvent[];
   onVerifiedEvent: (event: ReplayEvent) => void;
+  analysisScopeKey: string;
 }) {
   const [samples, setSamples] = useState<CardVisualSample[]>(loadSamples);
   const [cardKey, setCardKey] = useState(cards.find(card => !card.special)?.key ?? 'knight');
@@ -72,6 +73,15 @@ export default function CardVisionLab({
   const [elixirBefore, setElixirBefore] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const analysisRunRef = useRef(0);
+  useEffect(() => {
+    analysisRunRef.current += 1;
+    setPredictions([]);
+    setTemporalCandidates([]);
+    setSelectedCards({});
+    setBusy(false);
+    setMessage('');
+  }, [analysisScopeKey]);
   const availableCards = useMemo(() => cards.filter(card => !card.special), []);
 
   function updateRegion(field: keyof CropRegion, value: string) {
@@ -136,6 +146,7 @@ export default function CardVisionLab({
     } finally { setBusy(false); }
   }
   async function analyzeFrames() {
+    const runId = ++analysisRunRef.current;
     const usable = frames.filter(frame => frame.dataUrl);
     const handSamples = samples.filter(sample => !sample.regionType || sample.regionType === 'hand');
     if (!usable.length) { setMessage('Analiz edilecek yüklenmiş kare yok.'); return; }
@@ -153,12 +164,15 @@ export default function CardVisionLab({
           results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, matches: [], error: String(error) });
         }
       }
+      if (runId !== analysisRunRef.current) return;
       setPredictions(results);
       setTemporalCandidates(findHandChangeCandidates(results.filter((item): item is Prediction & { feature: number[] } => Boolean(item.feature)).map(item => ({ fileName: item.fileName, timestampMs: item.timestampMs, feature: item.feature }))));
       setMessage(`${results.length} kare analiz edildi. Görsel değişim işaretleri yalnızca inceleme önerisidir; olay kaydı oluşturmaz.`);
     } catch (error) {
-      setMessage(`Analiz başarısız: ${String(error)}`);
-    } finally { setBusy(false); }
+      if (runId === analysisRunRef.current) setMessage(`Analiz başarısız: ${String(error)}`);
+    } finally {
+      if (runId === analysisRunRef.current) setBusy(false);
+    }
   }
   function deleteSample(id: string) {
     const next = samples.filter(sample => sample.id !== id);
