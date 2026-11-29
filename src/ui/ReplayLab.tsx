@@ -55,7 +55,7 @@ export default function ReplayLab() {
       const result = await window.crReplay.selectAndExtractFrames();
       if (result.cancelled) setFrameFeedback('Video seçimi iptal edildi.');
       else if (result.error) setFrameFeedback(result.error);
-      else setFrameFeedback(`${result.frameCount} kare çıkarıldı. Kayıt yeri: ${result.outputDirectory}`);
+      else setFrameFeedback(`${result.frameCount} kare çıkarıldı. Kayıt yeri: ${result.outputDirectory} · Zaman damgası listesi: ${result.manifestPath}`);
     } catch (error) {
       setFrameFeedback(`Kare çıkarımı başarısız: ${String(error).slice(0, 180)}`);
     } finally {
