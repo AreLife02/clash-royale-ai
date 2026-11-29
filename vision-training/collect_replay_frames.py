@@ -157,31 +157,39 @@ def extract_file(video_path: Path, output: Path, video_id: str, source: str,
             last_kept_at = timestamp
         read_index += step
     capture.release()
-    contact_sheet = target_dir / "contact-sheet.jpg"
-    columns, cell_width, cell_height = 4, 320, 220
-    rows = (len(saved_frames) + columns - 1) // columns
-    if rows:
-        sheet = __import__("numpy").full((rows * cell_height, columns * cell_width, 3), 24, dtype="uint8")
-        for index, (frame_path, timestamp) in enumerate(saved_frames):
+    contact_sheet_dir = output / "contact-sheets" / video_id
+    contact_sheet_dir.mkdir(parents=True, exist_ok=True)
+    columns, rows_per_sheet, cell_width, cell_height = 5, 4, 240, 160
+    per_sheet = columns * rows_per_sheet
+    contact_sheets: list[str] = []
+    for page_start in range(0, len(saved_frames), per_sheet):
+        page_frames = saved_frames[page_start:page_start + per_sheet]
+        sheet = __import__("numpy").full(
+            (rows_per_sheet * cell_height, columns * cell_width, 3), 24, dtype="uint8"
+        )
+        for page_index, (frame_path, timestamp) in enumerate(page_frames):
             thumbnail = cv2.imread(str(frame_path))
             if thumbnail is None:
                 continue
             height, width = thumbnail.shape[:2]
-            scale = min((cell_width - 12) / width, (cell_height - 34) / height)
+            scale = min((cell_width - 12) / width, (cell_height - 30) / height)
             resized = cv2.resize(thumbnail, (max(1, int(width * scale)), max(1, int(height * scale))))
-            x = (index % columns) * cell_width + (cell_width - resized.shape[1]) // 2
-            y = (index // columns) * cell_height + 4
+            x = (page_index % columns) * cell_width + (cell_width - resized.shape[1]) // 2
+            y = (page_index // columns) * cell_height + 3
             sheet[y:y + resized.shape[0], x:x + resized.shape[1]] = resized
-            cv2.putText(sheet, f"{timestamp:.1f}s", ((index % columns) * cell_width + 8,
-                        (index // columns + 1) * cell_height - 8), cv2.FONT_HERSHEY_SIMPLEX,
-                        0.55, (245, 245, 245), 1, cv2.LINE_AA)
-        cv2.imwrite(str(contact_sheet), sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
+            cv2.putText(sheet, f"{page_start + page_index + 1}: {timestamp:.1f}s",
+                        ((page_index % columns) * cell_width + 6,
+                         (page_index // columns + 1) * cell_height - 6),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (245, 245, 245), 1, cv2.LINE_AA)
+        sheet_path = contact_sheet_dir / f"sheet_{page_start // per_sheet + 1:03d}.jpg"
+        cv2.imwrite(str(sheet_path), sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
+        contact_sheets.append(str(sheet_path))
     stats = {
         "video_id": video_id, "source": source, "duration_seconds": round(duration, 3),
         "fps": round(fps, 3), "sample_interval_seconds": interval,
         "sampled_frames": sampled, "kept_frames": len(images),
         "near_duplicates_skipped": duplicates, "frames_dir": str(target_dir),
-        "contact_sheet": str(contact_sheet) if rows else None,
+        "contact_sheets": contact_sheets,
     }
     return images, stats
 
