@@ -84,6 +84,23 @@ Bu başlangıç deposuna sonraki aşamada electron-builder ile Windows kurulum p
 5. Maç kaydı içe aktarma ve görüntü analizi
 6. 2v2 ve diğer modlar için ayrı strateji profilleri
 
+
+## Aşama 4 — Maç durumu → strateji motoru
+
+- \`src/engine/matchStrategy.ts\`, birleştirilmiş maç durumunu hamle değerlendirme girdisine çevirir.
+- Güncel kendi iksiri ve el bilgisi yoksa motor öneri üretmez; eski gözlemleri canlıymış gibi kullanmaz.
+- Rakip iksiri yalnızca doğrulandığında avantaj hesabına girer. Bilinmiyorsa puanlamada iksir avantajı bonusu uygulanmaz.
+- Rakibin oynadığı kart geçmişi, bilinen deste kartlarından ayrı tutulur ve \`trackOpponent\` ile 4 kartlık döngü / sıradaki dönüş kartı çıkarılır.
+- Replay Lab'de rakibin bilinen deste kartları ile sırayla oynadığı kart geçmişi ayrı ayrı etiketlenebilir.
+- Karelerde tekrar tekrar girilen kümülatif rakip geçmişi, adaptör tarafından yalnızca yeni oynanışlar olarak aktarılır; tekrar sayılmaz.
+- Güncel olarak izlenen rakip birlikleri, kart rolü ve doğrulanmış karşı-kart etiketleri üzerinden hafif bir eşleşme puanı alır. Yalnızca destede bulunduğu bilinen kartlar aktif tehdit kabul edilmez.
+- Etiketli replay kararları; iksir, maç aşaması, el, rakibin bilinen kartları ve son 4 rakip oynanışı birlikte değerlendirilerek benzerlik aramasına girer.
+- Replay Lab içindeki **Maçtan strateji üret** paneli iksir avantajını, rakip döngüsünü, olası eli, aktif tehditleri ve sıralanmış hamleleri gösterir.
+
+**Sınırlar:** Bu hâlâ açıklanabilir başlangıç sezgiseli ve etiketli örneklerden en yakın komşu eşleştirmesidir. Otomatik görüntü tanıma, eğitilmiş sinir ağı, canlı oyun bağlantısı ve otomatik hamle gönderme yoktur. Rakibin oynanış geçmişi yalnızca doğrulanmış etiket girildiğinde döngü hesabına katılır. Rakip el tahmini, 8 kartlık deste bütünüyle görülmedikçe kesin el olarak sunulmaz.
+
+**Testler:** \`src/engine/matchStrategy.test.ts\`, \`src/learning/replayMatchAdapter.test.ts\`, \`src/learning/dataset.test.ts\`, \`src/learning/imitation.test.ts\`.
+
 ## Güvenli kullanım
 
 Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik hamle göndermez, hesap kimlik bilgisi istemez ve oyun istemcisini kontrol etmez.
