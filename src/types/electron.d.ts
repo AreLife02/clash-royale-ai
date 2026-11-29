@@ -7,6 +7,7 @@ declare global {
         cancelled: boolean;
         frameCount?: number;
         outputDirectory?: string;
+        manifestPath?: string;
         error?: string;
       }>;
     };
