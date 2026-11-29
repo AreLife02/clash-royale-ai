@@ -3,6 +3,7 @@ import { cards } from '../data/catalog';
 import { emptyDataset, loadDataset, mergeExamples, parseDataset, saveDataset } from '../learning/dataset';
 import { predictFromExamples } from '../learning/imitation';
 import { evaluateReplayDataset } from '../learning/evaluation';
+import { runDecisionChains } from '../learning/decisionChain';
 
 import { replayExamplesToMatchObservations } from '../learning/replayMatchAdapter';
 import { clearFrameAssets, deleteFrameAsset, loadFrameAsset, saveFrameAsset } from '../learning/frameStore';
@@ -93,6 +94,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
   }), [ownElixir, opponentElixir, phase, opponentCardsText, opponentPlayedCardsText, ownHandText]);
   const learned = useMemo(() => predictFromExamples(observation, dataset.examples), [observation, dataset.examples]);
   const evaluation = useMemo(() => evaluateReplayDataset(dataset.examples), [dataset.examples]);
+  const decisionChain = useMemo(() => runDecisionChains(dataset.examples), [dataset.examples]);
   const selectedCard = cards.find(card => card.key === cardKey);
 
   // Keep different videos as separate match timelines; never merge their clocks.
@@ -353,8 +355,24 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
         <p className="muted tiny">Ölçümler kazanma oranı değildir. Gerçek oyun fiziği ve rakip tepkileri simüle edilmez.</p>
       </article>
 
+      <article className="replay-panel">
+        <h3>6. Sıralı karar zinciri denemesi</h3>
+        <p className="muted">Etiketli maç kararları zaman sırasıyla işlenir. Her adımda yalnızca diğer videolardaki örnekler öğrenme kaynağı olabilir.</p>
+        <div className="capability-list">
+          <span>İşlenen maç <b>{decisionChain.videoCount}</b></span>
+          <span>Karar adımı <b>{decisionChain.decisionCount}</b></span>
+          <span>Yasal hamle oranı <b>{decisionChain.legalMoveRate === null ? '—' : Math.round(decisionChain.legalMoveRate * 100) + '%'}</b></span>
+          <span>Top-1 karar uyuşması <b>{decisionChain.top1Agreement === null ? '—' : Math.round(decisionChain.top1Agreement * 100) + '%'}</b></span>
+          <span>Top-3 kapsaması <b>{decisionChain.top3Coverage === null ? '—' : Math.round(decisionChain.top3Coverage * 100) + '%'}</b></span>
+          <span>AI seçiminin iksir maliyeti <b>{decisionChain.policyElixirSpent}</b></span>
+          <span>Etiketli hamlelerin iksir maliyeti <b>{decisionChain.labelledElixirSpent}</b></span>
+          <span>En uzun doğru karar serisi <b>{decisionChain.longestCorrectStreak}</b></span>
+        </div>
+        <p className="muted tiny">Bu, kayıtlı gözlemler üzerinde sıralı karar testidir; AI hamlesinin sonraki oyun durumunu değiştirdiği veya gerçek savaş fiziği simüle edildiği varsayılmaz.</p>
+      </article>
+
       <article className="replay-panel examples-panel">
-        <div className="examples-header"><h3>6. Eğitim veri kümesi</h3><button onClick={async () => { if (confirm('Tüm etiketli kararları ve kayıtlı kareleri silmek istiyor musun?')) { try { await clearFrameAssets(); } catch { /* Clear metadata even if the asset store is unavailable. */ } setFrames([]); restoredAssetIdsRef.current.clear(); setDataset(emptyDataset()); } }}>Veri kümesini temizle</button></div>
+        <div className="examples-header"><h3>7. Eğitim veri kümesi</h3><button onClick={async () => { if (confirm('Tüm etiketli kararları ve kayıtlı kareleri silmek istiyor musun?')) { try { await clearFrameAssets(); } catch { /* Clear metadata even if the asset store is unavailable. */ } setFrames([]); restoredAssetIdsRef.current.clear(); setDataset(emptyDataset()); } }}>Veri kümesini temizle</button></div>
         {dataset.examples.length ? <div className="example-list">{[...dataset.examples].reverse().slice(0, 30).map(example =>
           <div className="example-row" key={example.id}><div><strong>{cards.find(card => card.key === example.action.cardKey)?.name ?? example.action.cardKey}</strong>
             <span>{example.sourcePlayer} · {example.videoName} · {formatTime(example.timestampSeconds)}</span>
