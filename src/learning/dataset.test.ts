@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { isReplayExample, parseDataset } from './dataset';
+import type { ReplayExample } from './types';
+
+const validExample: ReplayExample = {
+  id: 'example-1',
+  sourcePlayer: 'Mohammed Light',
+  videoName: 'match.mp4',
+  timestampSeconds: 42.5,
+  observation: {
+    ownElixir: 6,
+    opponentElixir: 4,
+    phase: 'single',
+    opponentCards: ['hog-rider', 'fireball'],
+    ownHand: ['cannon', 'knight', 'log', 'musketeer']
+  },
+  action: { cardKey: 'cannon', x: 45, y: 55 },
+  notes: '',
+  createdAt: '2026-11-29T20:00:00.000Z'
+};
+
+describe('replay dataset validation', () => {
+  it('accepts a valid labelled decision', () => {
+    expect(isReplayExample(validExample)).toBe(true);
+    expect(parseDataset({ schemaVersion: 1, examples: [validExample] }).examples).toHaveLength(1);
+  });
+
+  it.each([
+    ['negative timestamp', { timestampSeconds: -1 }],
+    ['elixir above ten', { observation: { ...validExample.observation, ownElixir: 11 } }],
+    ['unknown phase', { observation: { ...validExample.observation, phase: 'sudden-death' } }],
+    ['more than four hand cards', { observation: { ...validExample.observation, ownHand: ['a', 'b', 'c', 'd', 'e'] } }],
+    ['placement outside arena', { action: { ...validExample.action, x: 101 } }],
+    ['empty action card', { action: { ...validExample.action, cardKey: ' ' } }],
+    ['invalid creation date', { createdAt: 'not-a-date' }]
+  ])('rejects %s', (_label, patch) => {
+    const malformed = { ...validExample, ...patch };
+    expect(isReplayExample(malformed)).toBe(false);
+  });
+
+  it('rejects duplicate example IDs during import', () => {
+    expect(() => parseDataset({
+      schemaVersion: 1,
+      examples: [validExample, { ...validExample, action: { ...validExample.action, x: 50 } }]
+    })).toThrow('Veri kümesinde yinelenen örnek kimliği var.');
+  });
+
+  it('rejects an invalid dataset schema', () => {
+    expect(() => parseDataset({ schemaVersion: 99, examples: [] })).toThrow('Desteklenmeyen veri kümesi sürümü.');
+  });
+});
