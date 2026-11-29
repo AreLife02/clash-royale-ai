@@ -28,5 +28,98 @@ function csvCell(value: unknown): string {
 
 export function reviewHistoryToCsv(history: ReviewDecision[]): string {
   const columns: (keyof ReviewDecision)[] = ['id','updatedAt','decision','sourceId','matchId','player','fileName','timestampMs','cardKey','suggestedCardKey','elixirBefore','eventId','frameKey'];
-  return [columns.join(','), ...history.map(item => columns.map(column => csvCell(item[column])).join(','))].join('\r\n');
+  return [columns.join(','), ...history.map(item => columns.map(column => csvCell(item[column])).join(','))].join(String.fromCharCode(13, 10));
+}
+
+export type ReviewHistoryImportReport = {
+  decisions: ReviewDecision[];
+  errors: string[];
+  added: number;
+  skipped: number;
+};
+
+function isOptionalString(value: unknown): boolean {
+  return value === undefined || typeof value === 'string';
+}
+
+function normalizeImportedDecision(value: unknown, index: number): ReviewDecision | null {
+  if (!value || typeof value !== 'object') return null;
+  const item = value as Record<string, unknown>;
+  if (typeof item.frameKey !== 'string' || !item.frameKey.trim()) return null;
+  if (typeof item.timestampMs !== 'number' || !Number.isFinite(item.timestampMs) || item.timestampMs < 0) return null;
+  if (item.decision !== 'verified' && item.decision !== 'not-card') return null;
+  if (typeof item.updatedAt !== 'string' || !Number.isFinite(Date.parse(item.updatedAt))) return null;
+  if (item.id !== undefined && (typeof item.id !== 'string' || !item.id.trim())) return null;
+  if (item.player !== undefined && item.player !== 'blue' && item.player !== 'red') return null;
+  for (const key of ['sourceId', 'matchId', 'fileName', 'cardKey', 'suggestedCardKey', 'eventId']) {
+    if (!isOptionalString(item[key])) return null;
+  }
+  if (item.elixirBefore !== undefined && (typeof item.elixirBefore !== 'number' || !Number.isFinite(item.elixirBefore) || item.elixirBefore < 0 || item.elixirBefore > 10)) return null;
+  const legacyId = ['legacy', item.frameKey, item.timestampMs, item.decision, item.updatedAt, index].map(part => encodeURIComponent(String(part))).join('-');
+  return {
+    id: typeof item.id === 'string' ? item.id : legacyId,
+    frameKey: item.frameKey,
+    timestampMs: item.timestampMs,
+    decision: item.decision,
+    updatedAt: item.updatedAt,
+    ...(typeof item.sourceId === 'string' ? { sourceId: item.sourceId } : {}),
+    ...(typeof item.matchId === 'string' ? { matchId: item.matchId } : {}),
+    ...(item.player === 'blue' || item.player === 'red' ? { player: item.player } : {}),
+    ...(typeof item.fileName === 'string' ? { fileName: item.fileName } : {}),
+    ...(typeof item.cardKey === 'string' ? { cardKey: item.cardKey } : {}),
+    ...(typeof item.suggestedCardKey === 'string' ? { suggestedCardKey: item.suggestedCardKey } : {}),
+    ...(typeof item.eventId === 'string' ? { eventId: item.eventId } : {}),
+    ...(typeof item.elixirBefore === 'number' ? { elixirBefore: item.elixirBefore } : {})
+  };
+}
+
+export function normalizeStoredReviewHistory(value: unknown): ReviewDecision[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item, index) => normalizeImportedDecision(item, index)).filter((item): item is ReviewDecision => item !== null);
+}
+
+export function importReviewHistory(raw: string, existing: ReviewDecision[]): ReviewHistoryImportReport {
+  const errors: string[] = [];
+  let payload: unknown;
+  try { payload = JSON.parse(raw); } catch { return { decisions: existing, errors: ['İnceleme geçmişi JSON biçiminde değil.'], added: 0, skipped: 0 }; }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { decisions: existing, errors: ['Geçersiz inceleme geçmişi dosyası.'], added: 0, skipped: 0 };
+  }
+  const envelope = payload as Record<string, unknown>;
+  if (envelope.schemaVersion !== 1 || !Array.isArray(envelope.decisions)) {
+    return { decisions: existing, errors: ['Desteklenmeyen geçmiş sürümü veya karar listesi eksik.'], added: 0, skipped: 0 };
+  }
+  if (envelope.recordCount !== undefined && envelope.recordCount !== envelope.decisions.length) {
+    return { decisions: existing, errors: ['Kayıt sayısı dosya içeriğiyle eşleşmiyor.'], added: 0, skipped: 0 };
+  }
+  const normalized: ReviewDecision[] = [];
+  envelope.decisions.forEach((value, index) => {
+    const item = normalizeImportedDecision(value, index);
+    if (!item) errors.push(`Geçersiz inceleme kaydı: ${index + 1}`);
+    else normalized.push(item);
+  });
+  if (errors.length) return { decisions: existing, errors, added: 0, skipped: 0 };
+
+  const normalizedExisting = normalizeStoredReviewHistory(existing);
+  const byId = new Map(normalizedExisting.map(item => [item.id, item]));
+  const incoming = new Map<string, ReviewDecision>();
+  let skipped = 0;
+  for (const item of normalized) {
+    const previousIncoming = incoming.get(item.id);
+    if (previousIncoming) {
+      if (JSON.stringify(previousIncoming) !== JSON.stringify(item)) errors.push(`Dosya içinde çakışan kayıt kimliği: ${item.id}`);
+      else skipped += 1;
+      continue;
+    }
+    incoming.set(item.id, item);
+    const previous = byId.get(item.id);
+    if (previous) {
+      if (JSON.stringify(previous) !== JSON.stringify(item)) errors.push(`Mevcut geçmişle çakışan kayıt kimliği: ${item.id}`);
+      else skipped += 1;
+    }
+  }
+  if (errors.length) return { decisions: existing, errors, added: 0, skipped: 0 };
+  const additions = [...incoming.values()].filter(item => !byId.has(item.id));
+  const decisions = [...normalizedExisting, ...additions].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id.localeCompare(b.id));
+  return { decisions, errors: [], added: additions.length, skipped };
 }
