@@ -77,6 +77,23 @@ export function parseDataset(raw: unknown): ReplayDataset {
   return { schemaVersion: DATASET_SCHEMA_VERSION, examples: value.examples as ReplayExample[] };
 }
 
+export function mergeExamples(
+  existing: readonly ReplayExample[],
+  incoming: readonly ReplayExample[]
+): { examples: ReplayExample[]; added: number; skipped: number } {
+  const ids = new Set(existing.map(example => example.id));
+  const additions = incoming.filter(example => {
+    if (ids.has(example.id)) return false;
+    ids.add(example.id);
+    return true;
+  });
+  return {
+    examples: [...existing, ...additions],
+    added: additions.length,
+    skipped: incoming.length - additions.length
+  };
+}
+
 export function saveDataset(dataset: ReplayDataset): void {
   localStorage.setItem(DATASET_STORAGE_KEY, JSON.stringify(dataset));
 }
