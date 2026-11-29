@@ -138,7 +138,6 @@ export default function CardVisionLab({
   async function analyzeFrames() {
     const usable = frames.filter(frame => frame.dataUrl);
     const handSamples = samples.filter(sample => !sample.regionType || sample.regionType === 'hand');
-    if (!handSamples.length) { setMessage('Kart eli bölgesi için önce en az bir etiketli kart örneği eklemelisin.'); return; }
     if (!usable.length) { setMessage('Analiz edilecek yüklenmiş kare yok.'); return; }
     setBusy(true);
     setPredictions([]);
@@ -174,9 +173,14 @@ export default function CardVisionLab({
   }
   function confirmCard(prediction: Prediction) {
     try {
+      const confirmedCardKey = selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey;
+      if (!confirmedCardKey) {
+        setMessage('Kart eşleşmesi yok. Olay oluşturmadan önce doğru kartı listeden kendin seç.');
+        return;
+      }
       const event = createVerifiedCardPlayEvent({
         sourceId, matchId, timestampMs: prediction.timestampMs, player,
-        cardKey: selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey ?? availableCards[0]?.key ?? '',
+        cardKey: selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey ?? '',
         elixirBefore: Number(elixirBefore)
       });
       if (hasDuplicateReplayEvent(existingEvents, event)) {
@@ -283,7 +287,7 @@ export default function CardVisionLab({
           </div>
           {predictions.map(prediction => {
             const decision = latestReviewDecision(decisions, reviewKey(prediction));
-            const selectedCard = selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey ?? availableCards[0]?.key ?? '';
+            const selectedCard = selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey ?? '';
             return (
               <article className="vision-review-item" key={prediction.fileName}>
                 <div><b>{prediction.fileName}</b><span>{timestampLabel(prediction.timestampMs)} · {prediction.error ? 'Görüntü hatası' : prediction.matches.length ? prediction.matches.map(item => `${cards.find(card => card.key === item.cardKey)?.name ?? item.cardKey} (${percent(item.similarity)})`).join(' / ') : 'Öneri yok'}</span></div>
@@ -291,11 +295,12 @@ export default function CardVisionLab({
                   <>
                     <label>Doğru kartı seç / öneriyi düzelt
                       <select value={selectedCard} onChange={event => setSelectedCards(current => ({ ...current, [prediction.fileName]: event.target.value }))}>
+                        {!selectedCard && <option value="" disabled>Etiket yok — kartı kendin seç</option>}
                         {availableCards.map(card => <option key={card.key} value={card.key}>{card.name}</option>)}
                       </select>
                     </label>
                     <div className="vision-actions">
-                      <button type="button" onClick={() => confirmCard(prediction)} disabled={!sourceId || !matchId.trim() || elixirBefore === '' || !Number.isFinite(Number(elixirBefore)) || Number(elixirBefore) < 0 || Number(elixirBefore) > 10}>Kartı doğrula ve olaya ekle</button>
+                      <button type="button" onClick={() => confirmCard(prediction)} disabled={!selectedCard || !sourceId || !matchId.trim() || elixirBefore === '' || !Number.isFinite(Number(elixirBefore)) || Number(elixirBefore) < 0 || Number(elixirBefore) > 10}>Kartı doğrula ve olaya ekle</button>
                       <button type="button" className="vision-clear" onClick={() => rejectAsNotCard(prediction)}>Kart değil, reddet</button>
                     </div>
                   </>
