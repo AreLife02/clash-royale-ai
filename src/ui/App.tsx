@@ -5,6 +5,7 @@ import { recommendWithExamples } from '../engine/recommend';
 import { loadDataset } from '../learning/dataset';
 import type { ReplayExample } from '../learning/types';
 import ReplayLab from './ReplayLab';
+import VisionModelLab from './VisionModelLab';
 import MatchStatePanel from './MatchStatePanel';
 import type { Card, MatchState } from '../engine/types';
 
@@ -23,7 +24,7 @@ export default function App() {
 
   const [deck, setDeck] = useState<string[]>(DEFAULT_DECK);
   const [query, setQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'strategy' | 'replay' | 'state'>('strategy');
+  const [activeTab, setActiveTab] = useState<'strategy' | 'replay' | 'state' | 'vision'>('strategy');
   const [trainingExamples, setTrainingExamples] = useState<ReplayExample[]>(() => loadDataset().examples);
 
   const [hand, setHand] = useState([
@@ -102,9 +103,10 @@ export default function App() {
         <button className={activeTab === 'strategy' ? 'active' : ''} onClick={() => setActiveTab('strategy')}>Strateji laboratuvarı</button>
         <button className={activeTab === 'replay' ? 'active' : ''} onClick={() => setActiveTab('replay')}>Maç analizi ve öğrenme</button>
         <button className={activeTab === 'state' ? 'active' : ''} onClick={() => setActiveTab('state')}>Maç durumu</button>
+        <button className={activeTab === 'vision' ? 'active' : ''} onClick={() => setActiveTab('vision')}>Model testi</button>
       </nav>
 
-      {activeTab === 'state' ? <MatchStatePanel /> : activeTab === 'strategy' ? <div className="layout">
+      {activeTab === 'vision' ? <VisionModelLab /> : activeTab === 'state' ? <MatchStatePanel /> : activeTab === 'strategy' ? <div className="layout">
         <section className="panel">
           <h2>Maç durumunu gir</h2>
 
