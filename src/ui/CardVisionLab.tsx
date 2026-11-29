@@ -5,6 +5,7 @@ import { createReviewFrameKey, createVerifiedCardPlayEvent, hasDuplicateReplayEv
 import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
 import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
+import { appendCardVisualSample } from '../learning/sample-storage';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
@@ -77,6 +78,8 @@ export default function CardVisionLab({
   const [player, setPlayer] = useState<'blue' | 'red'>('blue');
   const [elixirBefore, setElixirBefore] = useState('');
   const [busy, setBusy] = useState(false);
+  const [savingSample, setSavingSample] = useState(false);
+  const savingSampleRef = useRef(false);
   const [message, setMessage] = useState('');
   const analysisRunRef = useRef(0);
   useEffect(() => {
@@ -142,7 +145,10 @@ export default function CardVisionLab({
     URL.revokeObjectURL(url);
   }
   async function saveLabelledSample() {
+    if (savingSampleRef.current) return;
     if (!selectedFrame?.dataUrl) { setMessage('Önce galeriden bir kare seç.'); return; }
+    savingSampleRef.current = true;
+    setSavingSample(true);
     setBusy(true);
     try {
       if (activeRegion !== 'hand') { setMessage('Kart örnekleri yalnızca Kart eli bölgesinden etiketlenir. Arena ve Kuleler alanları ayrı gözlem bölgeleri olarak ayarlanır.'); return; }
@@ -155,13 +161,18 @@ export default function CardVisionLab({
         cardKey, feature, region: sampleRegion, regionType: 'hand', slotIndex: labelledSlot, sourceFrame: selectedFrame.fileName,
         timestampMs: selectedFrame.timestampMs, createdAt: new Date().toISOString()
       };
-      const next = [...samples, sample].slice(-300);
+      // Read the latest persisted list after async extraction; never append to a stale render snapshot.
+      const next = appendCardVisualSample(loadSamples(), sample);
       setSamples(next);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       setMessage(`${cards.find(card => card.key === cardKey)?.name ?? cardKey} · ${labelledSlot + 1}. yuva için etiketli görüntü örneği kaydedildi.`);
     } catch (error) {
       setMessage(`Örnek kaydedilemedi: ${String(error)}`);
-    } finally { setBusy(false); }
+    } finally {
+      savingSampleRef.current = false;
+      setSavingSample(false);
+      setBusy(false);
+    }
   }
   async function analyzeFrames() {
     const runId = ++analysisRunRef.current;
@@ -281,8 +292,8 @@ export default function CardVisionLab({
       </div>
       <p className="vision-region-hint">{activeRegion === 'hand' ? 'Kart örnekleri bu alandan alınır ve yalnızca aynı alanın örnekleriyle karşılaştırılır.' : activeRegion === 'arena' ? 'Arena kırpımı ayrı ayarlanır; bu sürüm arena olaylarını henüz otomatik sınıflandırmaz.' : 'Kule kırpımı ayrı ayarlanır; bu sürüm kule canını henüz okumaz.'}</p>
       <div className="vision-actions">
-        <button type="button" onClick={saveLabelledSample} disabled={busy || !selectedFrame?.dataUrl || activeRegion !== 'hand'}>Seçili kareyi bu kart olarak etiketle</button>
-        <button type="button" onClick={analyzeFrames} disabled={busy || !frames.some(frame => frame.dataUrl)}>Yüklü kareleri karşılaştır</button>
+        <button type="button" onClick={saveLabelledSample} disabled={busy || savingSample || !selectedFrame?.dataUrl || activeRegion !== 'hand'}>Seçili kareyi bu kart olarak etiketle</button>
+        <button type="button" onClick={analyzeFrames} disabled={busy || savingSample || !frames.some(frame => frame.dataUrl)}>Yüklü kareleri karşılaştır</button>
       </div>
       {message && <p className="vision-message">{message}</p>}
       {samples.length > 0 && (
@@ -291,9 +302,9 @@ export default function CardVisionLab({
           <div>{availableCards.filter(card => samples.some(sample => sample.cardKey === card.key)).map(card => (
             <span key={card.key}>{card.name}: {samples.filter(sample => sample.cardKey === card.key).length}</span>
           ))}</div>
-          <button type="button" className="vision-clear" onClick={() => { setSamples([]); localStorage.removeItem(STORAGE_KEY); setPredictions([]); setMessage('Tüm görsel örnekler silindi.'); }}>Örnekleri temizle</button>
+          <button type="button" className="vision-clear" onClick={() => { setSamples([]); localStorage.removeItem(STORAGE_KEY); setPredictions([]); setMessage('Tüm görsel örnekler silindi.'); }} disabled={savingSample}>Örnekleri temizle</button>
           <div className="vision-sample-list">{samples.map(sample => (
-            <div key={sample.id}><span>{cards.find(card => card.key === sample.cardKey)?.name ?? sample.cardKey} · {timestampLabel(sample.timestampMs)} · {sample.slotIndex === undefined ? 'Tam el (eski örnek)' : `${sample.slotIndex + 1}. yuva`} · {VISION_REGION_LABELS[sample.regionType ?? 'hand']}</span><button type="button" onClick={() => deleteSample(sample.id)}>Sil</button></div>
+            <div key={sample.id}><span>{cards.find(card => card.key === sample.cardKey)?.name ?? sample.cardKey} · {timestampLabel(sample.timestampMs)} · {sample.slotIndex === undefined ? 'Tam el (eski örnek)' : `${sample.slotIndex + 1}. yuva`} · {VISION_REGION_LABELS[sample.regionType ?? 'hand']}</span><button type="button" onClick={() => deleteSample(sample.id)} disabled={savingSample}>Sil</button></div>
           ))}</div>
         </div>
       )}
