@@ -15,7 +15,7 @@ export default function ReplayStrategyPanel({ observations, examples = [] }: Pro
     <div className="state-grid">
       <article><small>İksir avantajı</small><strong>{analysis.elixirAdvantage === null ? 'Bilinmiyor' : (analysis.elixirAdvantage > 0 ? '+' : '') + analysis.elixirAdvantage}</strong><small>Yalnızca güncel iki değer varsa</small></article>
       <article><small>Rakibin oynadığı kart</small><strong>{cycle.totalPlays}</strong><small>Doğrulanmış hamle</small></article>
-      <article><small>Görülmeyen deste yuvası</small><strong>{cycle.unseenSlots}/8</strong><small>Oynanış geçmişine göre</small></article>
+      <article><small>Henüz oynanıp görülmeyen kart</small><strong>{cycle.unseenSlots}/8</strong><small>Oynanış geçmişine göre</small></article>
       <article><small>Sonraki döngü kartı</small><strong>{cycle.nextToReturn ?? 'Bilinmiyor'}</strong><small>{cycle.queue ? cycle.queue.join(' → ') : '4 oynanış gerekli'}</small></article>
     </div>
     <h3>Rakibin olası eli</h3>
