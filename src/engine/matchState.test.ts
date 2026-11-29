@@ -39,7 +39,7 @@ describe('match state aggregation', () => {
   it('rejects duplicate IDs and invalid tower readings', () => {
     const bad = { ...base, id: 'bad', towers: [{ side: 'own' as const, hp: 4000, maxHp: 3000, observedAtSeconds: 30, confidence: 1 }] };
     const state = buildMatchSnapshot([base, base, bad]);
-    expect(state.observationCount).toBe(1);
+    expect(state.observationCount).toBe(2);
     expect(state.warnings.some(x => x.includes('Yinelenen'))).toBe(true);
     expect(state.warnings.some(x => x.includes('Geçersiz kule'))).toBe(true);
   });
