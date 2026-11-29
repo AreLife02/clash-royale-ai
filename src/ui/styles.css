@@ -161,3 +161,21 @@ footer { margin-top: 20px; color: #65748b; font-size: 10px; text-align: center; 
 .match-state-panel textarea { width: 100%; margin: 8px 0; padding: 10px; color: #e8edf7; background: #0c121c; border: 1px solid #354258; border-radius: 8px; font: 11px/1.5 ui-monospace, monospace; resize: vertical; }
 .match-state-panel details button { padding: 9px 12px; color: #e8edf7; background: #23395e; border: 1px solid #46658f; border-radius: 8px; cursor: pointer; }
 @media (max-width: 620px) { .state-grid { grid-template-columns: 1fr; } }
+
+
+.vision-model-lab { display: grid; gap: 16px; }
+.vision-model-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.vision-model-inputs label { display: grid; gap: 8px; color: var(--muted, #aab2c0); font-size: 13px; }
+.vision-model-inputs input { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--border, #303846); border-radius: 9px; background: #141a24; color: #eef2f8; }
+.primary-action { justify-self: start; border: 0; border-radius: 9px; padding: 11px 18px; background: #7c9cff; color: #10131a; font-weight: 700; cursor: pointer; }
+.primary-action:disabled { opacity: .45; cursor: not-allowed; }
+.vision-model-preview { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; line-height: 0; }
+.vision-model-preview > img { display: block; max-width: 100%; max-height: 560px; object-fit: contain; border-radius: 10px; }
+.vision-model-box { position: absolute; border: 2px solid #70e0a1; box-sizing: border-box; pointer-events: none; }
+.vision-model-box.kind-card { border-color: #77a8ff; }
+.vision-model-box.kind-tower { border-color: #ffc66d; }
+.vision-model-box.kind-elixir { border-color: #d29aff; }
+.vision-model-box span { position: absolute; left: -2px; top: -22px; padding: 3px 6px; border-radius: 4px; background: #121923; color: #f5f7fb; font-size: 11px; line-height: 1.2; white-space: nowrap; }
+.vision-model-results { display: grid; gap: 8px; }
+.vision-model-results > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 8px; background: #151c27; }
+.vision-model-results small { color: var(--muted, #aab2c0); }
