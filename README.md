@@ -169,7 +169,7 @@ Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik haml
 **Sınırlar:** Depoda eğitilmiş ONNX ağırlığı yoktur. Model testi yalnızca seçilen tek görüntü üzerinde çalışır; video akışı, otomatik OCR, canlı oyun yakalama ve oyun girdisi gönderme henüz bağlı değildir.
 ## Canlı ekran algılama ve model değerlendirme
 
-Model testi sekmesinde `.onnx` + aynı eğitimden gelen `classes.json` seçildikten sonra **Ekranımı analiz et** düğmesiyle Windows ekranı kullanıcı izniyle paylaşılabilir. Model, seçilen ekranı yaklaşık 2 FPS hızında analiz eder; kutular ve güven puanları gösterilir. Durdur düğmesi veya ekran paylaşımını sistemden kapatmak akışı keser. Bu özellik ekranı yalnızca okur, oyuna tıklamaz veya tuş göndermez.
+Model testi sekmesinde `.onnx` + aynı eğitimden gelen `classes.json` seçildikten sonra **Ekranımı analiz et** düğmesiyle Windows ekranı kullanıcı izniyle paylaşılabilir. Model, seçilen ekranı yaklaşık 2 FPS hızında analiz eder; kutular ve güven puanları gösterilir. `src/learning/liveDecision.ts`, doğrulanmış tespitleri mevcut strateji motoruna aktarabilen köprü fonksiyonunu sağlar; iksir, kule canı ve arena geometrisi gibi henüz OCR/kalibrasyonla doğrulanmayan alanlar açıkça dış girdidir. Durdur düğmesi veya ekran paylaşımını sistemden kapatmak akışı keser. Bu özellik ekranı yalnızca okur, oyuna tıklamaz veya tuş göndermez.
 
 Eğitimden sonra held-out maç bazlı validation sonuçlarını ölçmek için:
 
