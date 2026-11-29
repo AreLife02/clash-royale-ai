@@ -10,10 +10,20 @@ export function resolveFrameIntervalSeconds(value: unknown): FrameIntervalSecond
     : DEFAULT_FRAME_INTERVAL_SECONDS;
 }
 
-/** Frame indices are zero-based and timestamps are measured from video start. */
-export function frameTimestampMs(frameIndex: number, intervalSeconds: FrameIntervalSeconds): number {
-  if (!Number.isInteger(frameIndex) || frameIndex < 0) {
-    throw new RangeError('Frame index must be a non-negative integer.');
+/** Parses the original input PTS timestamps emitted by FFmpeg's showinfo filter. */
+export function parseSelectedFrameTimestamps(stderr: string): number[] {
+  const timestamps: number[] = [];
+  const pattern = /pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g;
+  for (const match of stderr.matchAll(pattern)) {
+    const seconds = Number(match[1]);
+    if (Number.isFinite(seconds) && seconds >= 0) timestamps.push(Math.round(seconds * 1000));
   }
-  return frameIndex * intervalSeconds * 1000;
+  return timestamps;
+}
+
+/** Allow a conservative 4x-real-time decode budget plus startup headroom, capped at one hour. */
+export function extractionTimeoutMs(durationSeconds: number): number {
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return 10 * 60_000;
+  const estimated = Math.ceil((durationSeconds * 1000) / 4) + 120_000;
+  return Math.min(60 * 60_000, Math.max(180_000, estimated));
 }
