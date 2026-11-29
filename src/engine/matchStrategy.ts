@@ -11,6 +11,7 @@ export type MatchStrategyAnalysis = {
   opponentCycle: OpponentTracking;
   elixirAdvantage: number | null;
   activeThreats: string[];
+  possibleOpponentHand: string[];
   warnings: string[];
   ready: boolean;
 };
@@ -64,5 +65,5 @@ export function analyzeMatchSnapshot(
     recommendations = recommendWithExamples(state, examples);
   }
   const elixirAdvantage = ownElixir !== null && opponentElixir !== null ? ownElixir - opponentElixir : null;
-  return { recommendations, opponentCycle, elixirAdvantage, activeThreats, warnings, ready };
+  return { recommendations, opponentCycle, elixirAdvantage, activeThreats, possibleOpponentHand: opponentCycle.possiblyInHand, warnings, ready };
 }
