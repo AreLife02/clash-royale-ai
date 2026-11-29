@@ -31,7 +31,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
   const [dataset, setDataset] = useState<ReplayDataset>(() => loadDataset());
   const [sourcePlayer, setSourcePlayer] = useState('Bilinmiyor');
   const [ownElixir, setOwnElixir] = useState(5);
-  const [opponentElixir, setOpponentElixir] = useState(5);
+  const [opponentElixir, setOpponentElixir] = useState<number | null>(null);
   const [phase, setPhase] = useState<MatchPhase>('single');
   const [cardKey, setCardKey] = useState(cards[0]?.key ?? '');
   const [x, setX] = useState(50);
@@ -282,7 +282,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
           <h3>2. Kareyi ve kararı etiketle</h3>
           <label>Oyuncu / veri kaynağı<input value={sourcePlayer} onChange={event => setSourcePlayer(event.target.value)} /></label>
           <label>Kendi iksirin <b>{ownElixir}</b><input type="range" min="0" max="10" value={ownElixir} onChange={event => setOwnElixir(Number(event.target.value))} /></label>
-          <label>Rakip iksiri <b>{opponentElixir}</b><input type="range" min="0" max="10" value={opponentElixir} onChange={event => setOpponentElixir(Number(event.target.value))} /></label>
+          <label>Rakip iksiri<select value={opponentElixir === null ? '' : String(opponentElixir)} onChange={event => setOpponentElixir(event.target.value === '' ? null : Number(event.target.value))}><option value="">Bilinmiyor</option>{Array.from({ length: 11 }, (_, value) => <option key={value} value={value}>{value}</option>)}</select></label>
           <label>Maç aşaması<select value={phase} onChange={event => setPhase(event.target.value as MatchPhase)}>{Object.entries(phaseLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <label>Oynanan kart<select value={cardKey} onChange={event => setCardKey(event.target.value)}>{cards.filter(card => !card.special).map(card => <option key={card.key} value={card.key}>{card.name} · {card.elixir} iksir</option>)}</select></label>
           <label>Rakibin görülen kartları (virgülle ayır)<input value={opponentCardsText} onChange={event => setOpponentCardsText(event.target.value)} placeholder="hog-rider, fireball, log" /></label>
@@ -334,7 +334,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
         {dataset.examples.length ? <div className="example-list">{[...dataset.examples].reverse().slice(0, 30).map(example =>
           <div className="example-row" key={example.id}><div><strong>{cards.find(card => card.key === example.action.cardKey)?.name ?? example.action.cardKey}</strong>
             <span>{example.sourcePlayer} · {example.videoName} · {formatTime(example.timestampSeconds)}</span>
-            <small>{phaseLabels[example.observation.phase]} · iksir {example.observation.ownElixir}/{example.observation.opponentElixir} · X{example.action.x}/Y{example.action.y}</small></div>
+            <small>{phaseLabels[example.observation.phase]} · iksir {example.observation.ownElixir}/{example.observation.opponentElixir ?? 'Bilinmiyor'} · X{example.action.x}/Y{example.action.y}</small></div>
             <button onClick={() => deleteExample(example.id)}>Sil</button></div>
         )}</div> : <p className="muted">Henüz veri yok. İlk örneği eklediğinde burada görünecek.</p>}
       </article>
