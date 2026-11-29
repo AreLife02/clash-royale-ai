@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdir, readdir } from 'node:fs/promises';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const execFileAsync = promisify(execFile);
@@ -30,7 +30,18 @@ async function selectAndExtractFrames() {
     const files = await readdir(outputDirectory);
     const frameCount = files.filter(file => /^frame-\\d{6}\\.jpg$/.test(file)).length;
     if (!frameCount) return { cancelled: false, error: 'Videodan kare çıkarılamadı.' };
-    return { cancelled: false, frameCount, outputDirectory };
+    const manifestPath = path.join(outputDirectory, 'manifest.json');
+    const manifest = {
+      schemaVersion: 1,
+      sourceFileName: path.basename(selection.filePaths[0]),
+      intervalSeconds: FRAME_INTERVAL_SECONDS,
+      frames: Array.from({ length: frameCount }, (_, index) => ({
+        fileName: `frame-${String(index + 1).padStart(6, '0')}.jpg`,
+        timestampMs: index * FRAME_INTERVAL_SECONDS * 1000
+      }))
+    };
+    await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
+    return { cancelled: false, frameCount, outputDirectory, manifestPath };
   } catch (error) {
     const message = String(error);
     if (message.includes('ENOENT') || message.toLowerCase().includes('not found')) {
