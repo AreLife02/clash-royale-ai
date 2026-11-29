@@ -7,7 +7,7 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 - Electron + React + TypeScript masaüstü uygulaması
 - Manuel maç durumu girişi ve açıklanabilir başlangıç strateji sezgiseli
 - Kart kataloğu ve kart döngüsü / rakip döngüsü / iksir / eşleşme modülleri
-- Replay Lab: sekiz doğrulanmış video bağlantısı, profesyonel maç ve deste oynanışı kategorileri; JSON olay içe aktarma ve cihazda yerel saklama
+- Replay Lab: sekiz doğrulanmış video bağlantısı, JSON olay içe aktarma/yerel saklama ve FFmpeg ile yerel videodan zaman aralıklı kare çıkarımı
 - Replay event şeması: kart oynama, kule hasarı, kule yıkımı, iksir aşaması ve maç sonucu
 - Kaynak ve olay doğrulaması; yalnızca insan tarafından doğrulanmış kart olayları öğrenme kapsamına girer
 - GitHub Actions: typecheck, Vitest ve üretim derlemesi
