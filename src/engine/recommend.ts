@@ -19,6 +19,10 @@ function scoreCard(card: Card, state: MatchState): number {
   for (const threat of state.opponentThreats ?? []) {
     score += Math.max(-1, Math.min(2, counterHint(card, threat).score));
   }
+  // Cards known to have cycled back into the opponent's hand are weaker evidence than live units.
+  for (const possibleCard of state.opponentPossibleCards ?? []) {
+    score += Math.max(-0.5, Math.min(1, counterHint(card, possibleCard).score * 0.5));
+  }
   return score;
 }
 
@@ -34,6 +38,7 @@ export function recommend(state: MatchState): Recommendation[] {
 
   return ranked.slice(0, 3).map(({ card, score }) => {
     const threatReasons = (state.opponentThreats ?? []).flatMap(threat => counterHint(card, threat).reasons).slice(0, 2);
+    const handReasons = (state.opponentPossibleCards ?? []).flatMap(threat => counterHint(card, threat).reasons.map(reason => 'Rakibin elinde olabilecek ' + threat.name + ': ' + reason)).slice(0, 1);
     const elixirReason = state.opponentElixir === null
       ? 'Kendi iksirin: ' + state.ownElixir + '; rakip iksiri bilinmiyor, iksir avantajı puanlanmadı.'
       : 'İksir durumu: biz ' + state.ownElixir + ', rakip ' + state.opponentElixir + ' (fark ' + (state.ownElixir - state.opponentElixir >= 0 ? '+' : '') + (state.ownElixir - state.opponentElixir) + ').';
@@ -45,6 +50,7 @@ export function recommend(state: MatchState): Recommendation[] {
         elixirReason,
         state.phase === 'unknown' ? 'Maç aşaması bilinmiyor; aşamaya özel bonus uygulanmadı.' : 'Maç aşaması: ' + state.phase + '.',
         ...threatReasons,
+        ...handReasons,
         state.pressure === 'high' ? 'Rakip baskısı yüksek: savunma önceliği değerlendirildi.' : 'Baskı seviyesi düşük/orta: tempo ve kaynak dengesi değerlendirildi.'
       ],
       warning: 'Başlangıç sezgiseli: profesyonel oyuncu performansı veya kazanma garantisi değildir.'
