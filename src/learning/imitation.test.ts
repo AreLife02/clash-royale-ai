@@ -43,6 +43,12 @@ describe('predictFromExamples', () => {
     expect(predictFromExamples(state, [example('far', 'cannon', 50, 50, unrelated)])).toBeNull();
   });
 
+  it('does not penalize a replay just because opponent elixir is unknown', () => {
+    const unknownOpponentElixir = { ...state, opponentElixir: null };
+    const result = predictFromExamples(unknownOpponentElixir, [example('unknown-elixir', 'cannon')]);
+    expect(result?.cardKey).toBe('cannon');
+  });
+
   it('does not report perfect confidence from a single example', () => {
     const result = predictFromExamples(state, [example('only', 'cannon')]);
     expect(result?.confidence).toBeLessThan(1);
