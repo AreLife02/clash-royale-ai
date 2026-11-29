@@ -2,6 +2,7 @@ import { useMemo, useState, type ChangeEvent } from 'react';
 import { cards } from '../data/catalog';
 import { replaySources } from '../learning/sources';
 import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
+import { appendHandObservation, createHandObservation, normalizeHandObservations, type HandObservation } from '../learning/hand-observations';
 import type { ReplayEvent } from '../learning/types';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
@@ -13,6 +14,7 @@ type Frame = { fileName: string; timestampMs: number; dataUrl?: string; error?: 
 type Prediction = { fileName: string; timestampMs: number; matches: ReturnType<typeof rankCardMatches>; error?: string };
 const STORAGE_KEY = 'clash-royale-ai.card-vision-samples.v1';
 const REGION_STORAGE_KEY = 'clash-royale-ai.card-vision-regions.v1';
+const HAND_OBSERVATIONS_STORAGE_KEY = 'clash-royale-ai.hand-observations.v1';
 const REVIEW_STORAGE_KEY = 'clash-royale-ai.card-vision-reviews.v1';
 
 function loadSamples(): CardVisualSample[] {
@@ -26,6 +28,10 @@ function loadSamples(): CardVisualSample[] {
       sample.region && (sample.regionType === undefined || sample.regionType === 'hand' || sample.regionType === 'arena' || sample.regionType === 'towers') && typeof sample.sourceFrame === 'string' && Number.isFinite(sample.timestampMs)
     );
   } catch { return []; }
+}
+function loadHandObservations(): HandObservation[] {
+  try { return normalizeHandObservations(JSON.parse(localStorage.getItem(HAND_OBSERVATIONS_STORAGE_KEY) ?? '[]')); }
+  catch { return []; }
 }
 function loadReviewDecisions(): ReviewDecision[] {
   try {
@@ -48,6 +54,7 @@ export default function CardVisionLab({
   onVerifiedEvent: (event: ReplayEvent) => void;
 }) {
   const [samples, setSamples] = useState<CardVisualSample[]>(loadSamples);
+  const [handObservations, setHandObservations] = useState<HandObservation[]>(loadHandObservations);
   const [cardKey, setCardKey] = useState(cards.find(card => !card.special)?.key ?? 'knight');
   const [activeRegion, setActiveRegion] = useState<VisionRegionType>('hand');
   const [regions, setRegions] = useState<Record<VisionRegionType, CropRegion>>(() => {
@@ -168,6 +175,16 @@ export default function CardVisionLab({
     saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey, updatedAt: new Date().toISOString() });
     setMessage(`${timestampLabel(prediction.timestampMs)} karesi kart olayı olarak reddedildi; replay ve eğitim verisine eklenmedi.`);
   }
+  function confirmHandPresence(prediction: Prediction) {
+    try {
+      const observation = createHandObservation({ sourceId, matchId, timestampMs: prediction.timestampMs, player, cardKey: selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey ?? '', fileName: prediction.fileName, observedAt: new Date().toISOString() });
+      const next = appendHandObservation(handObservations, observation);
+      if (next.length === handObservations.length) { setMessage('Bu kartın elde bulunduğu gözlemi zaten kayıtlı.'); return; }
+      setHandObservations(next);
+      localStorage.setItem(HAND_OBSERVATIONS_STORAGE_KEY, JSON.stringify(next));
+      setMessage(String(timestampLabel(prediction.timestampMs)) + ': kartın elde olduğu kaydedildi. Bu kayıt oynanmış kart olayı değildir ve öğrenme olaylarına eklenmedi.');
+    } catch (error) { setMessage(String(error)); }
+  }
   function confirmCard(prediction: Prediction) {
     try {
       const event = createVerifiedCardPlayEvent({
@@ -240,6 +257,15 @@ export default function CardVisionLab({
         {decisions.length > 0 ? <ol>{decisions.slice(-8).reverse().map((item, index) => <li key={item.id ?? `${item.frameKey}-${index}`}><span>{item.decision === 'verified' ? 'Onaylandı' : 'Kart değil'} · {item.fileName ?? item.frameKey} · {timestampLabel(item.timestampMs)} · {item.cardKey ?? item.suggestedCardKey ?? 'Kart belirtilmedi'}</span><small>{new Date(item.updatedAt).toLocaleString()}</small></li>)}</ol> : <p>Henüz insan inceleme kararı kaydedilmedi.</p>}
         <p>Geçmiş kayıtları silinmez veya üzerine yazılmaz. JSON tam kayıtları, CSV ise tablo analizini dışa aktarır.</p>
       </div>
+      {handObservations.length > 0 && (
+        <div className="hand-observation-panel">
+          <strong>Elde görüldüğü doğrulanan kartlar · {handObservations.length}</strong>
+          <p>Bu kayıtlar kartın belirtilen karede elde göründüğünü belirtir; kartın oynandığını göstermez.</p>
+          <ul>{handObservations.slice(-6).reverse().map(item => (
+            <li key={item.id}>{cards.find(card => card.key === item.cardKey)?.name ?? item.cardKey} · {item.player === 'blue' ? 'Mavi' : 'Kırmızı'} · {timestampLabel(item.timestampMs)} · {item.fileName}</li>
+          ))}</ul>
+        </div>
+      )}
       {predictions.length > 0 && (
         <div className="vision-review">
           <strong>İnsan incelemesi ve olay kaydı</strong>
@@ -274,6 +300,7 @@ export default function CardVisionLab({
                       </select>
                     </label>
                     <div className="vision-actions">
+                      <button type="button" onClick={() => confirmHandPresence(prediction)} disabled={!sourceId || !matchId.trim()}>Elde olduğunu doğrula (olay değil)</button>
                       <button type="button" onClick={() => confirmCard(prediction)} disabled={!sourceId || !matchId.trim() || elixirBefore === '' || !Number.isFinite(Number(elixirBefore)) || Number(elixirBefore) < 0 || Number(elixirBefore) > 10}>Kartı doğrula ve olaya ekle</button>
                       <button type="button" className="vision-clear" onClick={() => rejectAsNotCard(prediction)}>Kart değil, reddet</button>
                     </div>
@@ -282,7 +309,7 @@ export default function CardVisionLab({
               </article>
             );
           })}
-          <p className="vision-review-footnote">Doğrulanan kayıtlar zaman damgası ve kart bilgisiyle insan onaylı replay olaylarına aktarılır. Reddedilen kareler ve onaylanmamış öneriler öğrenme metriklerine girmez.</p>
+          <p className="vision-review-footnote">Elde olduğunu doğrulamak yalnızca kartın o karede elde göründüğünü kaydeder. Oynandığını doğrulamak ayrı bir insan onayı ister ve replay olayı oluşturur. Elde gözlemleri olay ve öğrenme metriği değildir.</p>
         </div>
       )}
     </div>
