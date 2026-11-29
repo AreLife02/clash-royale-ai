@@ -4,6 +4,7 @@ import { replaySources } from '../learning/sources';
 import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
 import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
+import { findHandSlotChangeCandidates, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
@@ -64,6 +65,8 @@ export default function CardVisionLab({
   const region = regions[activeRegion];
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [temporalCandidates, setTemporalCandidates] = useState<HandChangeCandidate[]>([]);
+  const [slotCandidates, setSlotCandidates] = useState<HandSlotChangeCandidate[]>([]);
+  const [labelledSlot, setLabelledSlot] = useState<HandSlotIndex>(0);
   const [selectedCards, setSelectedCards] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<ReviewDecision[]>(loadReviewDecisions);
   const [sourceId, setSourceId] = useState(replaySources[0]?.id ?? '');
@@ -121,41 +124,52 @@ export default function CardVisionLab({
     setBusy(true);
     try {
       if (activeRegion !== 'hand') { setMessage('Kart örnekleri yalnızca Kart eli bölgesinden etiketlenir. Arena ve Kuleler alanları ayrı gözlem bölgeleri olarak ayarlanır.'); return; }
-      const feature = await extractCardFeature(selectedFrame.dataUrl, region);
+      const sampleRegion = splitHandRegionIntoSlots(regions.hand)[labelledSlot].region;
+      const feature = await extractCardFeature(selectedFrame.dataUrl, sampleRegion);
       const sample: CardVisualSample = {
         id: `sample-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        cardKey, feature, region, regionType: activeRegion, sourceFrame: selectedFrame.fileName,
+        cardKey, feature, region: sampleRegion, regionType: 'hand', sourceFrame: selectedFrame.fileName,
         timestampMs: selectedFrame.timestampMs, createdAt: new Date().toISOString()
       };
       const next = [...samples, sample].slice(-300);
       setSamples(next);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      setMessage(`${cards.find(card => card.key === cardKey)?.name ?? cardKey} için etiketli görüntü örneği kaydedildi.`);
+      setMessage(`${cards.find(card => card.key === cardKey)?.name ?? cardKey} · ${labelledSlot + 1}. yuva için etiketli görüntü örneği kaydedildi.`);
     } catch (error) {
       setMessage(`Örnek kaydedilemedi: ${String(error)}`);
     } finally { setBusy(false); }
   }
   async function analyzeFrames() {
     const usable = frames.filter(frame => frame.dataUrl);
-    const handSamples = samples.filter(sample => !sample.regionType || sample.regionType === 'hand');
+    const handSamples = samples.filter(sample => (!sample.regionType || sample.regionType === 'hand') && sameCropRegion(sample.region, regions.hand));
+    const slotRegions = splitHandRegionIntoSlots(regions.hand);
+    const slotFeatures: HandSlotFeature[] = [];
     if (!usable.length) { setMessage('Analiz edilecek yüklenmiş kare yok.'); return; }
     setBusy(true);
     setPredictions([]);
     setTemporalCandidates([]);
-    setMessage('Görüntüler karşılaştırılıyor...');
+    setSlotCandidates([]);
+    setMessage('Dört kart yuvası ve görüntüler karşılaştırılıyor...');
     try {
       const results: Prediction[] = [];
       for (const frame of usable) {
         try {
           const feature = await extractCardFeature(frame.dataUrl!, regions.hand);
           results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, feature, matches: rankCardMatches(feature, handSamples, 3) });
+          for (const slot of slotRegions) {
+            try {
+              const slotFeature = await extractCardFeature(frame.dataUrl!, slot.region);
+              slotFeatures.push({ slotIndex: slot.slotIndex, fileName: frame.fileName, timestampMs: frame.timestampMs, feature: slotFeature });
+            } catch { /* A failed slot crop must not invalidate the other slots or the frame. */ }
+          }
         } catch (error) {
           results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, matches: [], error: String(error) });
         }
       }
       setPredictions(results);
       setTemporalCandidates(findHandChangeCandidates(results.filter((item): item is Prediction & { feature: number[] } => Boolean(item.feature)).map(item => ({ fileName: item.fileName, timestampMs: item.timestampMs, feature: item.feature }))));
-      setMessage(`${results.length} kare analiz edildi. Görsel değişim işaretleri yalnızca inceleme önerisidir; olay kaydı oluşturmaz.`);
+      setSlotCandidates(findHandSlotChangeCandidates(slotFeatures));
+      setMessage(`${results.length} kare ve dört kart yuvası analiz edildi. Değişimler yalnızca belirsiz inceleme önerisidir; olay kaydı oluşturmaz.`);
     } catch (error) {
       setMessage(`Analiz başarısız: ${String(error)}`);
     } finally { setBusy(false); }
@@ -213,6 +227,11 @@ export default function CardVisionLab({
             {availableCards.map(card => <option value={card.key} key={card.key}>{card.name}</option>)}
           </select>
         </label>
+        <label>Kart yuvası
+          <select value={labelledSlot} onChange={event => setLabelledSlot(Number(event.target.value) as HandSlotIndex)}>
+            {[0, 1, 2, 3].map(slot => <option value={slot} key={slot}>{slot + 1}. yuva (soldan sağa)</option>)}
+          </select>
+        </label>
         <div className="vision-region">
           <strong>Görüntü alanı (%)</strong>
           {(['x', 'y', 'width', 'height'] as const).map(field => (
@@ -248,6 +267,29 @@ export default function CardVisionLab({
         {decisions.length > 0 ? <ol>{decisions.slice(-8).reverse().map((item, index) => <li key={item.id ?? `${item.frameKey}-${index}`}><span>{item.decision === 'verified' ? 'Onaylandı' : 'Kart değil'} · {item.fileName ?? item.frameKey} · {timestampLabel(item.timestampMs)} · {item.cardKey ?? item.suggestedCardKey ?? 'Kart belirtilmedi'}</span><small>{new Date(item.updatedAt).toLocaleString()}</small></li>)}</ol> : <p>Henüz insan inceleme kararı kaydedilmedi.</p>}
         <p>Geçmiş kayıtları silinmez veya üzerine yazılmaz. JSON tam kayıtları, CSV ise tablo analizini dışa aktarır.</p>
       </div>
+      {predictions.length > 0 && (
+        <div className="slot-review">
+          <strong>Dört kart yuvası · Bağımsız takip</strong>
+          <p>El bölgesi soldan sağa dört eşit yuvaya ayrılır. Her yuva yalnızca önceki karedeki aynı yuvayla karşılaştırılır. Kart eşleşmeleri yalnızca aynı yuvaya ait etiketli görüntü örnekleriyle yapılır.</p>
+          {slotCandidates.length ? (
+            <ol>
+              {slotCandidates.map((candidate, index) => {
+                const slotRegion = splitHandRegionIntoSlots(regions.hand)[candidate.slotIndex].region;
+                const slotSamples = samples.filter(sample => (!sample.regionType || sample.regionType === 'hand') && sameCropRegion(sample.region, slotRegion));
+                const matches = rankCardMatches(candidate.afterFeature, slotSamples, 3);
+                return (
+                  <li key={`${candidate.slotIndex}-${candidate.beforeFileName}-${candidate.afterFileName}-${index}`}>
+                    <span>{candidate.slotIndex + 1}. yuva · {timestampLabel(candidate.fromTimestampMs)} → {timestampLabel(candidate.toTimestampMs)}</span>
+                    <small>{candidate.beforeFileName} → {candidate.afterFileName} · RGB farkı: {(candidate.changeScore * 100).toFixed(1)}% · Belirsiz</small>
+                    <small>{matches.length ? `Yuva içi görsel benzerlik: ${matches.map(match => `${cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey} (${percent(match.similarity)})`).join(' / ')}` : 'Bu yuva için eşleşen etiketli örnek yok; kart tanımlanamadı.'}</small>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : <p>Bu karelerde dört yuvadan hiçbirinde eşik üstü değişim bulunmadı.</p>}
+          <p className="slot-footnote">Yuva değişimi kartın kaybolduğunu veya oynandığını kanıtlamaz. Benzerlik puanı olasılık değildir. İnsan onayı olmadan ReplayEvent veya öğrenme verisi oluşturulmaz.</p>
+        </div>
+      )}
       {predictions.length > 0 && (
         <div className="temporal-review">
           <strong>Ardışık kare değişimleri · İnceleme önerileri</strong>
