@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { hashVideoFile } from './video-identity';
-import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, frameTimestampMs, resolveFrameIntervalSeconds } from './frame-sampling';
+import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from './frame-sampling';
 import { promisify } from 'node:util';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -25,30 +25,41 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
   await mkdir(outputDirectory, { recursive: true });
   const outputPattern = path.join(outputDirectory, 'frame-%06d.jpg');
   const args = [
-    '-hide_banner', '-loglevel', 'error', '-i', selection.filePaths[0],
-    '-vf', `fps=1/${intervalSeconds}`,
+    '-hide_banner', '-loglevel', 'info', '-i', selection.filePaths[0],
+    '-vf', `select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,${intervalSeconds})',showinfo`,
+    '-fps_mode', 'vfr',
     '-frames:v', String(MAX_EXTRACTED_FRAMES), '-q:v', '4', outputPattern
   ];
 
   try {
-    await execFileAsync('ffmpeg', args, { timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
+    const probe = await execFileAsync('ffprobe', [
+      '-v', 'error', '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1', selection.filePaths[0]
+    ], { timeout: 30_000, maxBuffer: 1024 * 1024 });
+    const durationSeconds = Number(probe.stdout.trim());
+    const extraction = await execFileAsync('ffmpeg', args, {
+      timeout: extractionTimeoutMs(durationSeconds),
+      maxBuffer: 16 * 1024 * 1024
+    });
     const files = await readdir(outputDirectory);
     const frameFiles = files.filter(file => FRAME_NAME.test(file)).sort();
     const frameCount = frameFiles.length;
     if (!frameCount) return { cancelled: false, error: 'Videodan kare çıkarılamadı.' };
+    const timestamps = parseSelectedFrameTimestamps(extraction.stderr);
+    if (timestamps.length !== frameCount) {
+      return { cancelled: false, error: `Kare zamanları doğrulanamadı (dosya: ${frameCount}, zaman damgası: ${timestamps.length}). Video yeniden işlenmeli.` };
+    }
+    const frames = frameFiles.map((fileName, index) => ({ fileName, timestampMs: timestamps[index] }));
     const manifestPath = path.join(outputDirectory, 'manifest.json');
     const manifest = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       videoId,
       sourceFileName: path.basename(selection.filePaths[0]),
       intervalSeconds,
-      frames: frameFiles.map((fileName, index) => ({
-        fileName,
-        timestampMs: frameTimestampMs(index, intervalSeconds)
-      }))
+      frames
     };
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
-    return { cancelled: false, sessionId, videoId, frameCount, intervalSeconds, frameLimitReached: frameCount >= MAX_EXTRACTED_FRAMES, outputDirectory, manifestPath };
+    return { cancelled: false, sessionId, videoId, frameCount, intervalSeconds, frameLimitReached: frameCount >= MAX_EXTRACTED_FRAMES, frames, outputDirectory, manifestPath };
   } catch (error) {
     const message = String(error);
     if (message.includes('ENOENT') || message.toLowerCase().includes('not found')) {
