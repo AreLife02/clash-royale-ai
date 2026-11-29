@@ -67,10 +67,16 @@ def main() -> None:
 
     exported = YOLO(str(best)).export(format="onnx", imgsz=args.imgsz, simplify=False)
     metrics = getattr(result, "results_dict", {}) or {}
+    class_names = manifest.get("classes", []) if manifest else []
+    classes_path = Path(result.save_dir) / "classes.json"
+    if class_names:
+        classes_path.write_text(json.dumps(class_names, indent=2), encoding="utf-8")
     summary = {
         "model": args.model,
         "best_checkpoint": str(best.resolve()),
         "onnx_model": str(Path(exported).resolve()),
+        "classes_json": str(classes_path.resolve()) if class_names else None,
+        "classes": class_names,
         "epochs_requested": args.epochs,
         "image_size": args.imgsz,
         "batch": args.batch,
