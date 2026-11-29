@@ -22,6 +22,8 @@ export type ReplayExample = {
   sourcePlayer: string;
   videoName: string;
   timestampSeconds: number;
+  /** Optional IndexedDB key for a locally captured frame image. */
+  frameAssetId?: string;
   observation: ReplayObservation;
   action: ReplayAction;
   notes: string;
