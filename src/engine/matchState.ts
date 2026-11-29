@@ -44,25 +44,27 @@ export function buildMatchSnapshot(input: readonly MatchObservation[], nowSecond
   const ownElixirEntry = [...valid].reverse().find(x => x.ownElixir !== undefined && Number.isFinite(x.ownElixir) && x.ownElixir >= 0 && x.ownElixir <= 10);
   const opponentElixirEntry = [...valid].reverse().find(x => x.opponentElixir !== undefined && x.opponentElixir !== null && Number.isFinite(x.opponentElixir) && x.opponentElixir >= 0 && x.opponentElixir <= 10);
   const ownHandEntry = [...valid].reverse().find(x => x.ownHand !== undefined && x.ownHand !== null);
+
+  const ownPlayedCards = valid.flatMap(item => (item.ownPlayedCards ?? []).filter(card => card.trim()));
+  const opponentPlayedCards = valid.flatMap(item => (item.opponentPlayedCards ?? []).filter(card => card.trim()));
+  const opponentKnownCards = [...new Set([
+    ...valid.flatMap(item => item.opponentKnownCards ?? []),
+    ...opponentPlayedCards
+  ].map(card => card.trim()).filter(Boolean))];
   const phaseEntry = [...valid].reverse().find(x => x.phase && x.phase !== 'unknown');
 
-  const played: string[] = [];
-  for (const observation of valid) for (const card of observation.opponentPlayedCards ?? []) {
-    if (card.trim()) played.push(card);
-  }
-  const opponentPlayedCards = played;
   const towerLatest = new Map<TowerSide, { value: { hp: number; maxHp: number }; observedAt: string; timestampSeconds: number; confidence: number }>();
   const unitsById = new Map<string, TrackedUnit>();
   for (const observation of valid) {
     for (const tower of observation.towers ?? []) {
-      if (!Number.isFinite(tower.hp) || !Number.isFinite(tower.maxHp) || tower.maxHp <= 0 || tower.hp < 0 || tower.hp > tower.maxHp || tower.confidence < 0 || tower.confidence > 1) {
+      if (!Number.isFinite(tower.hp) || !Number.isFinite(tower.maxHp) || !Number.isFinite(tower.observedAtSeconds) || !Number.isFinite(tower.confidence) || tower.maxHp <= 0 || tower.hp < 0 || tower.hp > tower.maxHp || tower.confidence < 0 || tower.confidence > 1) {
         warnings.push(`Geçersiz kule gözlemi: ${tower.side}`);
         continue;
       }
       towerLatest.set(tower.side, { value: { hp: tower.hp, maxHp: tower.maxHp }, observedAt: observation.observedAt, timestampSeconds: tower.observedAtSeconds, confidence: tower.confidence });
     }
     for (const unit of observation.units ?? []) {
-      if (!unit.id.trim() || !unit.cardKey.trim() || unit.x < 0 || unit.x > 100 || unit.y < 0 || unit.y > 100 || unit.confidence < 0 || unit.confidence > 1) {
+      if (!unit.id.trim() || !unit.cardKey.trim() || !Number.isFinite(unit.x) || !Number.isFinite(unit.y) || !Number.isFinite(unit.observedAtSeconds) || !Number.isFinite(unit.confidence) || unit.x < 0 || unit.x > 100 || unit.y < 0 || unit.y > 100 || unit.confidence < 0 || unit.confidence > 1) {
         warnings.push(`Geçersiz birlik gözlemi: ${unit.id || 'kimliksiz'}`);
         continue;
       }
@@ -83,8 +85,10 @@ export function buildMatchSnapshot(input: readonly MatchObservation[], nowSecond
     ownElixir: tracked(ownElixirEntry ? { value: ownElixirEntry.ownElixir!, observedAt: ownElixirEntry.observedAt, timestampSeconds: ownElixirEntry.timestampSeconds, confidence: ownElixirEntry.confidence } : undefined, now),
     opponentElixir: tracked(opponentElixirEntry ? { value: opponentElixirEntry.opponentElixir!, observedAt: opponentElixirEntry.observedAt, timestampSeconds: opponentElixirEntry.timestampSeconds, confidence: opponentElixirEntry.confidence } : undefined, now),
     ownHand: tracked(ownHandEntry ? { value: ownHandEntry.ownHand!, observedAt: ownHandEntry.observedAt, timestampSeconds: ownHandEntry.timestampSeconds, confidence: ownHandEntry.confidence } : undefined, now),
+    ownPlayedCards,
     opponentPlayedCards,
-    opponentUnseenDeckSlots: Math.max(0, 8 - new Set(opponentPlayedCards).size),
+    opponentKnownCards,
+    opponentUnseenDeckSlots: Math.max(0, 8 - opponentKnownCards.length),
     towers: { own: towerValue('own'), opponent: towerValue('opponent') },
     units: [...unitsById.values()].sort((a, b) => a.id.localeCompare(b.id)),
     warnings
