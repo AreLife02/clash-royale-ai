@@ -5,9 +5,14 @@ declare global {
     crReplay?: {
       selectAndExtractFrames: () => Promise<{
         cancelled: boolean;
+        sessionId?: string;
         frameCount?: number;
         outputDirectory?: string;
         manifestPath?: string;
+        error?: string;
+      }>;
+      getFrame: (sessionId: string, fileName: string) => Promise<{
+        dataUrl?: string;
         error?: string;
       }>;
     };
