@@ -50,6 +50,8 @@ export default function ReplayLab() {
   const [frameSession, setFrameSession] = useState('');
   const [videoId, setVideoId] = useState('');
   const [frameCount, setFrameCount] = useState(0);
+  const [frameIntervalChoice, setFrameIntervalChoice] = useState<2 | 5 | 10>(5);
+  const [frameIntervalSeconds, setFrameIntervalSeconds] = useState<2 | 5 | 10>(5);
   const [framePage, setFramePage] = useState(0);
   const [frameImages, setFrameImages] = useState<FrameImage[]>([]);
   const [selectedFrame, setSelectedFrame] = useState<FrameImage | null>(null);
@@ -71,7 +73,7 @@ export default function ReplayLab() {
       const frameIndex = start + index;
       return {
         fileName: `frame-${String(frameIndex + 1).padStart(6, '0')}.jpg`,
-        timestampMs: frameIndex * 10000
+        timestampMs: frameIndex * frameIntervalSeconds * 1000
       };
     });
     setFrameImages(frames);
@@ -85,23 +87,25 @@ export default function ReplayLab() {
       if (!cancelled) setFrameFeedback(`Kareler yüklenemedi: ${String(error).slice(0, 160)}`);
     });
     return () => { cancelled = true; };
-  }, [frameSession, framePage, frameCount]);
+  }, [frameSession, framePage, frameCount, frameIntervalSeconds]);
 
   async function selectVideoAndExtractFrames() {
     if (!window.crReplay) { setFrameFeedback('Bu işlem yalnızca masaüstü uygulamasında kullanılabilir.'); return; }
     setExtractingFrames(true);
     setFrameFeedback('');
     try {
-      const result = await window.crReplay.selectAndExtractFrames();
+      const result = await window.crReplay.selectAndExtractFrames(frameIntervalChoice);
       if (result.cancelled) setFrameFeedback('Video seçimi iptal edildi.');
       else if (result.error) setFrameFeedback(result.error);
       else if (result.sessionId && result.frameCount) {
         setFrameSession(result.sessionId);
         setVideoId(result.videoId ?? result.sessionId);
         setFrameCount(result.frameCount);
+        const activeInterval = result.intervalSeconds ?? frameIntervalChoice;
+        setFrameIntervalSeconds(activeInterval);
         setFramePage(0);
         setSelectedFrame(null);
-        setFrameFeedback(`${result.frameCount} kare çıkarıldı. Kareler aşağıda görüntüleniyor. Manifest: ${result.manifestPath}`);
+        setFrameFeedback(`${result.frameCount} kare çıkarıldı (${activeInterval} saniyede bir).${result.frameLimitReached ? ' 900 kare sınırına ulaşıldı; videonun devamı çıkarılmamış olabilir. Daha uzun aralık seçerek yeniden çıkarabilirsin.' : ''} Manifest: ${result.manifestPath}`);
       }
     } catch (error) {
       setFrameFeedback(`Kare çıkarımı başarısız: ${String(error).slice(0, 180)}`);
@@ -151,14 +155,21 @@ export default function ReplayLab() {
       </div>
       <div className="replay-import frame-extractor">
         <h3>Yerel videodan kare çıkar</h3>
-        <p>Bilgisayarındaki maç videosundan her 10 saniyede bir kare çıkarılır. En fazla 180 kare işlenir; video internete yüklenmez. FFmpeg bilgisayarda kurulu ve PATH içinde olmalı.</p>
+        <p>Bilgisayarındaki maç videosundan seçtiğin aralıkla kare çıkarılır. Daha sık aralık daha fazla ayrıntı verir; en fazla 900 kare işlenir. Video internete yüklenmez. FFmpeg bilgisayarda kurulu ve PATH içinde olmalı.</p>
+        <label className="frame-interval-control">Kare aralığı
+          <select value={frameIntervalChoice} onChange={event => setFrameIntervalChoice(Number(event.target.value) as 2 | 5 | 10)} disabled={extractingFrames}>
+            <option value={2}>2 saniye · En ayrıntılı</option>
+            <option value={5}>5 saniye · Dengeli (önerilen)</option>
+            <option value={10}>10 saniye · Daha az dosya</option>
+          </select>
+        </label>
         <button type="button" onClick={selectVideoAndExtractFrames} disabled={extractingFrames}>{extractingFrames ? 'Kareler çıkarılıyor...' : 'Video seç ve kareleri çıkar'}</button>
         {frameFeedback && <p className="frame-feedback">{frameFeedback}</p>}
       </div>
       {frameCount > 0 && (
         <div className="frame-gallery">
           <div className="section-title">
-            <div><h3>Çıkarılan maç kareleri</h3><p>{frameCount} kare · Her kare videodaki zamanıyla eşleşir</p></div>
+            <div><h3>Çıkarılan maç kareleri</h3><p>{frameCount} kare · {frameIntervalSeconds} saniyelik aralık · Her kare videodaki zamanıyla eşleşir</p></div>
             <span className="pill">{framePage + 1}/{pageCount} sayfa</span>
           </div>
           <div className="frame-grid">

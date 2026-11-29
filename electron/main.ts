@@ -1,17 +1,17 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { hashVideoFile } from './video-identity';
+import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, frameTimestampMs, resolveFrameIntervalSeconds } from './frame-sampling';
 import { promisify } from 'node:util';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const execFileAsync = promisify(execFile);
-const MAX_FRAMES = 180;
-const FRAME_INTERVAL_SECONDS = 10;
 const SESSION_ID = /^\d+$/;
 const FRAME_NAME = /^frame-\d{6}\.jpg$/;
 
-async function selectAndExtractFrames() {
+async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME_INTERVAL_SECONDS) {
+  const intervalSeconds = resolveFrameIntervalSeconds(requestedInterval);
   const selection = await dialog.showOpenDialog({
     title: 'Clash Royale maç videosu seç',
     properties: ['openFile'],
@@ -26,8 +26,8 @@ async function selectAndExtractFrames() {
   const outputPattern = path.join(outputDirectory, 'frame-%06d.jpg');
   const args = [
     '-hide_banner', '-loglevel', 'error', '-i', selection.filePaths[0],
-    '-vf', `fps=1/${FRAME_INTERVAL_SECONDS}`,
-    '-frames:v', String(MAX_FRAMES), '-q:v', '4', outputPattern
+    '-vf', `fps=1/${intervalSeconds}`,
+    '-frames:v', String(MAX_EXTRACTED_FRAMES), '-q:v', '4', outputPattern
   ];
 
   try {
@@ -41,14 +41,14 @@ async function selectAndExtractFrames() {
       schemaVersion: 1,
       videoId,
       sourceFileName: path.basename(selection.filePaths[0]),
-      intervalSeconds: FRAME_INTERVAL_SECONDS,
+      intervalSeconds,
       frames: frameFiles.map((fileName, index) => ({
         fileName,
-        timestampMs: index * FRAME_INTERVAL_SECONDS * 1000
+        timestampMs: frameTimestampMs(index, intervalSeconds)
       }))
     };
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
-    return { cancelled: false, sessionId, videoId, frameCount, outputDirectory, manifestPath };
+    return { cancelled: false, sessionId, videoId, frameCount, intervalSeconds, frameLimitReached: frameCount >= MAX_EXTRACTED_FRAMES, outputDirectory, manifestPath };
   } catch (error) {
     const message = String(error);
     if (message.includes('ENOENT') || message.toLowerCase().includes('not found')) {
@@ -112,7 +112,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  ipcMain.handle('replay:select-and-extract', selectAndExtractFrames);
+  ipcMain.handle('replay:select-and-extract', (_event, intervalSeconds: unknown) => selectAndExtractFrames(intervalSeconds));
   ipcMain.handle('replay:read-frame', (_event, sessionId: string, fileName: string) => readExtractedFrame(sessionId, fileName));
   createWindow();
   app.on('activate', () => {
