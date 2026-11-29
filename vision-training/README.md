@@ -65,7 +65,9 @@ Python 3.10+ recommended:
 python vision-training/prepare_dataset.py --coco .\\clash-royale-vision-coco.json --images .\\exported-images --output .\\dataset-yolo --val-ratio 0.2 --seed 42
 ```
 
-The converter uses the annotation's `attributes.label` as the fine-grained class name and keeps the broad COCO category as a prefix. It validates image references, dimensions, category IDs, bounding boxes and safe image paths before writing normalized YOLO boxes.\n\nFor a trustworthy validation score, images from the same match must stay in the same split. The converter groups by the COCO image field `video_id` when present. If that field is absent, it falls back to image-level splitting and writes a warning to `manifest.json`; this fallback can leak near-identical frames between train and validation. ReplayLab now writes the stable source identifier to each COCO image as `video_id`, so frames captured from one local match stay together. Older exports without this field must be annotated with match IDs or explicitly marked as an unsafe prototype. You can use `--group-field` to select another per-video COCO image field.
+The converter uses the annotation's `attributes.label` as the fine-grained class name and keeps the broad COCO category as a prefix. It validates image references, dimensions, category IDs, bounding boxes and safe image paths before writing normalized YOLO boxes.
+
+For a trustworthy validation score, images from the same match must stay in the same split. The converter requires the COCO image field `video_id` by default and refuses an image-level split, which could leak adjacent frames between train and validation. ReplayLab writes the stable source identifier to each COCO image as `video_id`; the replay collector also embeds it in its generated COCO template. Older exports without this field must have match IDs restored before conversion. You can use `--group-field` to select another per-video COCO image field.
 
 ## 3. Train
 
