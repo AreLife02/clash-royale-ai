@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rankCardMatches, visualFeatureDistance, type CardVisualSample } from '../vision';
+import { DEFAULT_VISION_REGIONS, rankCardMatches, visualFeatureDistance, type CardVisualSample } from '../vision';
 
 const sample = (cardKey: string, feature: number[]): CardVisualSample => ({
   id: cardKey, cardKey, feature, region: { x: 0, y: 0, width: 1, height: 1 },
@@ -7,6 +7,10 @@ const sample = (cardKey: string, feature: number[]): CardVisualSample => ({
 });
 
 describe('card visual matching', () => {
+  it('keeps hand, arena and tower crops independently configurable', () => {
+    expect(DEFAULT_VISION_REGIONS.hand).not.toEqual(DEFAULT_VISION_REGIONS.arena);
+    expect(DEFAULT_VISION_REGIONS.arena).not.toEqual(DEFAULT_VISION_REGIONS.towers);
+  });
   it('returns zero distance for identical feature vectors', () => {
     expect(visualFeatureDistance([0, 0.5, 1], [0, 0.5, 1])).toBe(0);
   });

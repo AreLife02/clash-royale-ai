@@ -1,5 +1,13 @@
 export type CropRegion = { x: number; y: number; width: number; height: number };
+export type VisionRegionType = 'hand' | 'arena' | 'towers';
+export const VISION_REGION_LABELS: Record<VisionRegionType, string> = { hand: 'Kart eli', arena: 'Arena', towers: 'Kuleler' };
+export const DEFAULT_VISION_REGIONS: Record<VisionRegionType, CropRegion> = {
+  hand: { x: 0.35, y: 0.72, width: 0.3, height: 0.22 },
+  arena: { x: 0.12, y: 0.12, width: 0.76, height: 0.58 },
+  towers: { x: 0.04, y: 0.12, width: 0.92, height: 0.58 }
+};
 export type CardVisualSample = {
+  regionType?: VisionRegionType;
   id: string;
   cardKey: string;
   feature: number[];
@@ -10,7 +18,7 @@ export type CardVisualSample = {
 };
 export type CardMatch = { cardKey: string; similarity: number; distance: number };
 
-export const DEFAULT_CARD_CROP: CropRegion = { x: 0.35, y: 0.72, width: 0.3, height: 0.22 };
+export const DEFAULT_CARD_CROP: CropRegion = DEFAULT_VISION_REGIONS.hand;
 export const FEATURE_SIDE = 8;
 
 /** Loads a frame and converts the same normalized crop into a compact RGB feature vector. */
