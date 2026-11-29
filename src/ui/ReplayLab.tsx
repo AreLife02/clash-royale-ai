@@ -15,7 +15,7 @@ import VisionAnnotator from './VisionAnnotator';
 import MatchStatePanel from './MatchStatePanel';
 import ReplayStrategyPanel from './ReplayStrategyPanel';
 
-type CapturedFrame = { id: string; seconds: number; imageUrl?: string };
+type CapturedFrame = { id: string; seconds: number; videoId: string; imageUrl?: string };
 
 const phaseLabels: Record<MatchPhase, string> = {
   single: 'Normal iksir', double: 'Çift iksir', triple: 'Üçlü iksir', overtime: 'Uzatma'
@@ -29,6 +29,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
   const [youtubeVideoId, setYoutubeVideoId] = useState('');
   const [youtubeCurrentTime, setYoutubeCurrentTime] = useState(0);
   const [videoName, setVideoName] = useState('');
+  const [videoId, setVideoId] = useState('');
   const [duration, setDuration] = useState(0);
   const [frames, setFrames] = useState<CapturedFrame[]>([]);
   const [selectedFrame, setSelectedFrame] = useState('');
@@ -116,6 +117,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     setFrames([]);
     setSelectedFrame('');
     setVideoName(file.name);
+    setVideoId(`local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     const nextUrl = URL.createObjectURL(file);
     objectUrlsRef.current.push(nextUrl);
     setVideoUrl(nextUrl);
@@ -135,6 +137,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     setYoutubeCurrentTime(0);
     setDuration(0);
     setVideoName(`YouTube · ${videoId}`);
+    setVideoId(`youtube-${videoId}`);
     setMessage('YouTube videosu yüklendi. Karar anına geldiğinde saniyeyi işaretleyebilirsin.');
   }
 
@@ -142,6 +145,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     if (!youtubeVideoId) return;
     const marker: CapturedFrame = {
       id: `youtube-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      videoId: `youtube-${youtubeVideoId}`,
       seconds: youtubeCurrentTime
     };
     setFrames(current => [...current, marker]);
@@ -167,6 +171,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const frame: CapturedFrame = {
       id: `frame-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      videoId,
       seconds: video.currentTime,
       imageUrl: canvas.toDataURL('image/jpeg', 0.78)
     };
@@ -283,7 +288,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
             </button>
           )}</div>}
           {activeFrame && <div className="selected-frame">{activeFrame.imageUrl ? <img src={activeFrame.imageUrl} alt="Seçili maç karesi" /> : <div className="timestamp-only">YouTube zaman işareti</div>}<span>Etiketlenecek an: {formatTime(activeFrame.seconds)}</span></div>}
-          {activeFrame && <VisionAnnotator frameId={activeFrame.id} imageUrl={activeFrame.imageUrl} timestamp={formatTime(activeFrame.seconds)} />}
+          {activeFrame && <VisionAnnotator frameId={activeFrame.id} videoId={activeFrame.videoId} imageUrl={activeFrame.imageUrl} timestamp={formatTime(activeFrame.seconds)} />}
         </article>
 
         <article className="replay-panel">
