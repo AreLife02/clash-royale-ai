@@ -174,6 +174,7 @@ def convert(
         f"names: [{yaml_names}]\n"
     )
     (output_dir / "data.yaml").write_text(yaml_text, encoding="utf-8")
+    (output_dir / "classes.json").write_text(json.dumps(names, indent=2), encoding="utf-8")
     manifest = {
         "images": copied,
         "classes": names,
