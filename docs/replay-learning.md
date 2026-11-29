@@ -18,24 +18,30 @@ Supported events: card-play, tower-damage, tower-destroyed, phase-change, and ma
 ## Validation and coverage
 - Source IDs and YouTube video IDs must be unique.
 - Source URLs must match their video IDs.
-- Event IDs and semantic event identities must be unique within an import.
+- Event IDs and semantic event identities must be unique.
 - Event records must point to a known source and contain valid match/time metadata.
 - Card-play events require a card key and a plausible 0-10 elixir reading.
 - Coverage summaries report sources separately from reviewed events. A source-only archetype is not represented as learned.
 
-## Local video frames
-The desktop Replay Lab extracts one JPEG every 10 seconds, up to 180 frames, locally through FFmpeg. The gallery shows 12 frames per page with video timestamps. This does not identify cards or label match events.
+## Current import workflow
+Replay Lab accepts a JSON array, validates source IDs and event fields, and stores valid records in the current device's local app storage. Invalid imports do not replace the previously saved event set. Machine-proposed records can be stored for review but do not count as human-verified card plays.
+
+## Local frame extraction and gallery
+The desktop Replay Lab can ask the user to select a local video file and invoke FFmpeg from PATH. It extracts one JPEG every 10 seconds, with a hard cap of 180 frames, into the app user-data directory. The video is processed locally and is not uploaded. FFmpeg must be installed separately and available on PATH.
+After extraction, Replay Lab displays a paginated gallery (12 frames per page), each frame labelled with its timestamp from the video. Selecting a thumbnail opens a larger preview. Frame bytes are read only through a narrow preload IPC method; the main process accepts only numeric session IDs and generated frame filenames, and never accepts arbitrary file paths from the renderer. The gallery loads only the current page rather than reading all frame images into memory.
 
 ## Experimental card image matching
-Replay Lab compares a normalized 8x8 RGB crop against user-labelled examples. It is not a pretrained detector, OCR system, calibrated confidence model, or proof that a card was played. Similarity scores are not probabilities.
+Replay Lab includes an experimental, local-only visual matching workflow. A user selects a frame, chooses its card label, and saves the pixels from a configurable normalized crop (x/y/width/height in percent). The sample feature is an 8x8 RGB grid and is stored in localStorage with its card key and source timestamp. The user can compare the same crop from loaded frames against saved samples; the engine returns the nearest labelled example per card and a visual similarity score.
+This is not a pretrained card detector, OCR system, calibrated confidence model, or proof that a card was played. It cannot recognize a card until at least one sample for that card is labelled, and it assumes the crop refers to the same screen region across frames. Scores are similarity percentages, not probabilities.
 
 ## Human review and verified event creation
-A frame match remains a proposal until a person reviews it. The reviewer selects the matching source video and match ID, identifies blue/red player, enters the observed elixir-before-play value, and can keep the suggested card or correct it to any catalogue card. Only the explicit confirmation action creates a card-play event. The event retains source ID, exact frame timestamp in milliseconds, match ID, player, card key and elixir value, and is marked human-verified. The not-a-card action rejects the proposal without creating an event. Similarity scores never become confidence or training labels. Duplicate event IDs and duplicate semantic identities (same source, match, timestamp, type, player and card) are rejected; appending the same verified event is idempotent. Learning metrics count only human-verified card-play events.
+Every frame match remains a proposal until a person reviews it. The reviewer selects the matching source video and match ID, identifies blue/red player, enters the observed elixir-before-play value, and can keep the suggested card or correct it to any catalogue card. Only the explicit confirmation action creates a card-play event. The event retains the source ID, exact frame timestamp in milliseconds, match ID, player, card key and elixir value, and is marked human-verified.
+The "Kart değil, reddet" action records the rejection locally and does not create an event. Similarity scores never become confidence or training labels. Duplicate event IDs and duplicate semantic identities (same source, match, timestamp, type, player and card) are rejected; appending the same verified event is idempotent. Learning metrics count only human-verified card-play events. Rejected frames and unconfirmed proposals do not contribute to training metrics.
 
 ## Next stages
 1. Add review-history export and a clearer audit trail for approved/rejected proposals.
 2. Improve visual proposals with separate hand, arena and tower regions; card presence in hand must not be treated as proof of a card play.
-3. Build match-state observations from manually verified events before evaluating learned policies.
+3. Build match-state observations (elixir, cycle, tower health and phase) from manually verified events before evaluating any learned policy.
 4. Evaluate archetype-specific policies on separated train/validation matches to avoid match leakage.
 
-Expand the source registry only with stable, directly checked video links and clear player/archetype metadata. Official tournament footage and creator gameplay must remain correctly distinguished.
+The seed registry is deliberately small (eight candidates). Expand it only with stable, directly checked video links and clear player/archetype metadata. Prefer official tournament sources for competitive play; creator gameplay is useful for focused deck behaviour but must not be mislabeled as CRL footage.
