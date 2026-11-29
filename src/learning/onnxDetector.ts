@@ -32,7 +32,7 @@ export type OnnxDetector = {
   detect(source: CanvasImageSource): Promise<VisionFrameResult>;
 };
 
-type Letterbox = { canvas: HTMLCanvasElement; scale: number; offsetX: number; offsetY: number; width: number; height: number };
+export type LetterboxTransform = { canvas: HTMLCanvasElement; scale: number; offsetX: number; offsetY: number; width: number; height: number };
 
 function sourceDimensions(source: CanvasImageSource): { width: number; height: number } {
   const item = source as CanvasImageSource & {
@@ -47,7 +47,7 @@ function sourceDimensions(source: CanvasImageSource): { width: number; height: n
   return { width, height };
 }
 
-function createLetterbox(source: CanvasImageSource, size: number): Letterbox {
+function createLetterbox(source: CanvasImageSource, size: number): LetterboxTransform {
   const { width, height } = sourceDimensions(source);
   const scale = Math.min(size / width, size / height);
   const resizedWidth = Math.max(1, Math.round(width * scale));
@@ -79,10 +79,10 @@ function toNchwRgb(canvas: HTMLCanvasElement, size: number): Float32Array {
   return input;
 }
 
-function decodeYoloV8(
+export function decodeYoloV8(
   output: OnnxTensorLike,
   classes: readonly DetectorClass[],
-  letterbox: Letterbox,
+  letterbox: LetterboxTransform,
   threshold: number
 ): VisionDetection[] {
   const dims = output.dims;
