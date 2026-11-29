@@ -12,7 +12,7 @@ describe('replay learning foundation', () => {
     expect(replaySources.length).toBeGreaterThanOrEqual(8);
   });
   it('requires card and elixir information for card-play events', () => {
-    expect(validateReplayEvents([sample], new Set(replaySources.map(source => source.id))).toEqual([]);
+    expect(validateReplayEvents([sample], new Set(replaySources.map(source => source.id)))).toEqual([]);
     expect(validateReplayEvents([{ ...sample, cardKey: undefined }], new Set([sample.sourceId]))).toContain('Kart oynama olayında cardKey gerekli: m1-e1');
   });
   it('imports valid reviewed JSON and rejects unknown source ids', () => {
