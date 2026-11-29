@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { replayExamplesToMatchObservations } from './replayMatchAdapter';
 import type { ReplayExample } from './types';
 
-const example = (id: string, timestampSeconds: number, videoName = 'match-a'): ReplayExample => ({
+const example = (id: string, timestampSeconds: number, videoName = 'match-a', opponentElixir: number | null = 4): ReplayExample => ({
   id,
   sourcePlayer: 'Mohammed Light',
   videoName,
   timestampSeconds,
   observation: {
     ownElixir: 5,
-    opponentElixir: 4,
+    opponentElixir,
     phase: 'single',
     opponentCards: ['hog-rider', 'fireball'],
     ownHand: ['knight', 'log']
@@ -30,6 +30,11 @@ describe('replay match adapter', () => {
     expect(result[0].opponentKnownCards).toEqual(['hog-rider', 'fireball']);
     expect(result[0].ownPlayedCards).toEqual(['knight']);
     expect(result[0].source).toBe('manual');
+  });
+
+  it('preserves unknown opponent elixir as null', () => {
+    const [result] = replayExamplesToMatchObservations([example('unknown', 12, 'match-a', null)]);
+    expect(result.opponentElixir).toBeNull();
   });
 
   it('does not infer opponent played cards or unit positions from deck knowledge', () => {
