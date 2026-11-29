@@ -96,10 +96,14 @@ export default function VisionModelLab() {
     if (!navigator.mediaDevices?.getDisplayMedia) {
       setStreamError('Bu ortam ekran paylaşımını desteklemiyor.'); return;
     }
+    let pendingStream: MediaStream | null = null;
     try {
+      // Request capture synchronously inside the click gesture before awaiting model loading.
+      const capturePromise = navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false });
       setBusy(true); setStreamError('');
       const detector = await ensureDetector();
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false });
+      const stream = await capturePromise;
+      pendingStream = stream;
       streamRef.current = stream;
       const video = screenVideoRef.current;
       if (!video) throw new Error('Ekran görüntüsü video alanı bulunamadı.');
@@ -127,6 +131,7 @@ export default function VisionModelLab() {
       };
       frameLoopRef.current = requestAnimationFrame(tick);
     } catch (error) {
+      pendingStream?.getTracks().forEach(track => track.stop());
       stopScreenAnalysis();
       setStreamError(error instanceof Error ? error.message : 'Ekran paylaşımı başlatılamadı.');
     } finally { setBusy(false); }
@@ -150,8 +155,8 @@ export default function VisionModelLab() {
   return <section className='panel vision-model-lab'>
     <div className='section-title'><div><h2>Görüntü modeli testi</h2><p>ONNX modelini yerel maç ekran görüntüsünde dene</p></div><span className='pill'>YOLOv8 · WASM</span></div>
     <div className='vision-model-inputs'>
-      <label>ONNX model (.onnx)<input type='file' accept='.onnx,application/octet-stream' onChange={event => setModelFile(event.target.files?.[0] ?? null)} /></label>
-      <label>Sınıf listesi (classes.json)<input type='file' accept='.json,application/json' onChange={event => setClassesFile(event.target.files?.[0] ?? null)} /></label>
+      <label>ONNX model (.onnx)<input type='file' accept='.onnx,application/octet-stream' onChange={event => { detectorRef.current = null; setModelFile(event.target.files?.[0] ?? null); }} /></label>
+      <label>Sınıf listesi (classes.json)<input type='file' accept='.json,application/json' onChange={event => { detectorRef.current = null; setClassesFile(event.target.files?.[0] ?? null); }} /></label>
       <label>Maç görüntüsü<input type='file' accept='image/*' onChange={event => setImageFile(event.target.files?.[0] ?? null)} /></label>
     </div>
     <div className='vision-model-actions'><button className='primary-action' disabled={busy || !modelFile || !classesFile || !imageFile} onClick={() => void runDetection()}>{busy ? 'Model hazırlanıyor...' : 'Görüntüyü analiz et'}</button>{screenActive ? <button className='danger-action' onClick={stopScreenAnalysis}>Canlı analizi durdur</button> : <button className='primary-action' disabled={busy || !modelFile || !classesFile} onClick={() => void startScreenAnalysis()}>Ekranımı analiz et</button>}</div>
