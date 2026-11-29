@@ -13,13 +13,13 @@ const state: MatchState = {
   phase: 'single', pressure: 'medium'
 };
 
-function sample(id: string, cardKey: string, observation = {\n  ownElixir: 6, opponentElixir: 4, phase: 'single' as const,\n  opponentCards: [], ownHand: ['cannon', 'knight']\n}): ReplayExample {
+function sample(id: string, cardKey: string, observation = {
+  ownElixir: 6, opponentElixir: 4, phase: 'single' as const,
+  opponentCards: [], ownHand: ['cannon', 'knight']
+}): ReplayExample {
   return {
     id, sourcePlayer: 'Mohammed Light', videoName: 'match.mp4', timestampSeconds: 20,
-    observation: {
-      ownElixir: 6, opponentElixir: 4, phase: 'single',
-      opponentCards: [], ownHand: ['cannon', 'knight']
-    },
+    observation,
     action: { cardKey, x: 45, y: 55 }, notes: '', createdAt: new Date(0).toISOString()
   };
 }
