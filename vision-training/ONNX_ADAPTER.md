@@ -43,3 +43,12 @@ The adapter performs letterboxing, RGB tensor preparation, output decoding, coor
 - This module does not capture the live game screen or send game inputs.
 - YOLOv5 outputs, segmentation/pose outputs, quantized-specific tensor handling, and models with a separate objectness channel are not supported by this decoder.
 - The adapter has unit tests for both output layouts and coordinate restoration; run `npm test` locally to execute the suite.
+## Strategy-state mapping
+
+`src/learning/visionMatchState.ts` converts recognized `card` and `unit` labels into the existing `MatchState` structure.
+
+- Card detections are matched against the card catalog and populate `ownHand`.
+- Unit detections populate `opponentThreats` only when an arena rectangle is supplied; the default player side is the bottom half.
+- Unknown labels are returned in `unresolvedCardLabels` instead of being guessed.
+- Tower and elixir detections are returned as ignored until dedicated OCR/value extraction exists. Numeric tower health and elixir must be supplied in the context.
+- The mapper does not create actions or control the game.
