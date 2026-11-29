@@ -20,8 +20,8 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 - `opponent.ts`: rakibin oynadığı kartlardan sıra/el çıkarımı (son 4 oynanan kart sıradadır), tutarsızlık denetimi.
 - `elixir.ts`: iksir üretimi (2,8 sn/iksir, süre çarpanları), harcamaya göre iksir tahmini, avantaj ve takas.
 - `matchup.ts`: etiketlere dayalı karşı kart ipuçları ve deste profili (sezgisel).
-- Testler: `npm test` (Vitest). Henüz arayüze bağlanmadı (Aşama 4-5).
-- Rakip deste tahmini: görülmeyen kart sayısı hesaplanır; olası kartları tahmin etmek için doğrulanmış deste verisi gerekir, henüz yok.
+- Testler: `npm test` (Vitest).
+- Rakip deste tahmini: bilinen kartlar ve görülmeyen yuvalar izlenir; olası kartları tahmin etmek için doğrulanmış deste verisi gerekir.
 
 ## Kart verisi hakkında
 
@@ -29,7 +29,6 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 - `src/data/cardTraits.ts`: elle verilen rol/etiketler. Yalnızca emin olunan kartlar yazıldı; diğer birimler `unclassified` kalır.
 - `src/data/cardNamesTr.ts`: Türkçe adlar hafızadan yazıldı, oyundan doğrulanmadı; olmayanlar İngilizce görünür.
 - Anlık görüntü oyundaki en yeni kartları içermeyebilir (ör. yakın zamanda eklenenler yok). Güncel `cards.json` ile yenilenmelidir.
-
 
 ## Aşama 4 — Replay öğrenme laboratuvarı
 
@@ -89,15 +88,24 @@ Bu başlangıç deposuna sonraki aşamada electron-builder ile Windows kurulum p
 
 Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik hamle göndermez, hesap kimlik bilgisi istemez ve oyun istemcisini kontrol etmez.
 
-
 ## Aşama 3 — Maç durumu birleştirme
 
 - `src/engine/matchStateTypes.ts`: zaman damgalı gözlem, kule, birlik ve güven/freshness tipleri.
 - `src/engine/matchState.ts`: farklı karelerden gelen kısmi gözlemleri tek maç durumunda birleştirir.
 - İksir ve oyuncu eli yalnızca açıkça gözlemlendiğinde güncellenir; rakip iksiri bilinmiyorsa `null` kalır.
-- Rakibin görülen kart geçmişi, kule canı ve normalize arena birlik koordinatları izlenir.
+- Kendi oynanan kartları, rakibin bilinen kartları ve doğrulanmış rakip kart geçmişi ayrı tutulur.
 - Gözlemler 3 saniyeye kadar güncel, 3–12 saniye arası eskimekte, 12 saniyeden sonra eski olarak işaretlenir; eski değer gizlenmez.
 - Uygulamada **Maç durumu** sekmesi sentetik örnekleri gösterir ve geliştirici/etiket verisi JSON gözlemi alabilir.
-- Testler: `src/engine/matchState.test.ts`.
 
 **Sınır:** Henüz YOLO ağırlığı veya canlı ekran yakalama bağlantısı yok. Paneldeki başlangıç örnekleri sentetiktir; otomatik kart/iksir/kule tanıma yapıldığı anlamına gelmez.
+
+## Replay Lab → maç durumu bağlantısı
+
+- `src/learning/replayMatchAdapter.ts`, Replay Lab'de doğrulanan her karar örneğini zaman damgalı manuel maç gözlemine çevirir.
+- Replay Lab içinde seçili videonun kararları saniyeye göre sıralanır ve tek bir maç durumu panelinde birleştirilir.
+- Kendi oynanan kartları, oyuncunun eli, iki tarafın elle doğrulanan iksir değerleri ve rakibin bilinen kartları aktarılır.
+- Farklı videoların zaman çizelgeleri birbirine karıştırılmaz.
+- Rakibin bilinen kartları otomatik olarak oynanmış kart sayılmaz; birlik/kule konumu veya görüntü tanıma sonucu uydurulmaz.
+- Testler: `src/learning/replayMatchAdapter.test.ts` ve `src/engine/matchState.test.ts`.
+
+**Sınır:** Bu bağlantı insan tarafından etiketlenmiş replay kararlarıyla çalışır. YOLO modeli, gerçek otomatik tespit veya canlı oyun kontrolü henüz bağlı değildir.
