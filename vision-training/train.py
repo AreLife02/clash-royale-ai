@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Train a small YOLO detector and export it to ONNX for later app integration."""
+"""Train a YOLO detector and export the best checkpoint to ONNX."""
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 
@@ -14,17 +15,35 @@ def main() -> None:
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--device", default="", help="For example 0 for CUDA GPU or cpu")
+    parser.add_argument("--workers", type=int, default=0, help="Data-loader workers; 0 is safest on Windows")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--allow-image-level-split", action="store_true",
+                        help="Allow legacy datasets without video_id grouping (validation may leak frames)")
     parser.add_argument("--project", default="runs/clash-royale")
     parser.add_argument("--name", default="detector")
     args = parser.parse_args()
-    if args.epochs < 1 or args.imgsz < 320 or args.batch < 1:
-        parser.error("epochs/batch must be positive and imgsz must be at least 320")
+    if args.epochs < 1 or args.imgsz < 320 or args.batch < 1 or args.workers < 0:
+        parser.error("epochs/batch must be positive, imgsz must be at least 320 and workers cannot be negative")
     if not args.data.is_file():
         parser.error(f"Dataset config not found: {args.data}. Run prepare_dataset.py first.")
+
+    manifest_path = args.data.parent / "manifest.json"
+    manifest = None
+    if manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        strategy = manifest.get("split", {}).get("strategy", "")
+        if strategy.startswith("image-level") and not args.allow_image_level_split:
+            raise SystemExit(
+                "Training stopped: this dataset was split by image, not by match. "
+                "Re-export frames with video_id metadata or pass --allow-image-level-split "
+                "only for a clearly marked prototype run."
+            )
+
     try:
         from ultralytics import YOLO
     except ImportError as error:
         raise SystemExit("Install requirements first: python -m pip install -r vision-training/requirements.txt") from error
+
     model = YOLO(args.model)
     options = {
         "data": str(args.data),
@@ -35,6 +54,9 @@ def main() -> None:
         "name": args.name,
         "patience": 20,
         "plots": True,
+        "seed": args.seed,
+        "deterministic": True,
+        "workers": args.workers,
     }
     if args.device:
         options["device"] = args.device
@@ -42,9 +64,26 @@ def main() -> None:
     best = Path(result.save_dir) / "weights" / "best.pt"
     if not best.is_file():
         raise SystemExit(f"Training finished but best checkpoint was not found: {best}")
+
     exported = YOLO(str(best)).export(format="onnx", imgsz=args.imgsz, simplify=False)
-    print(f"Best checkpoint: {best}")
-    print(f"ONNX model: {exported}")
+    metrics = getattr(result, "results_dict", {}) or {}
+    summary = {
+        "model": args.model,
+        "best_checkpoint": str(best.resolve()),
+        "onnx_model": str(Path(exported).resolve()),
+        "epochs_requested": args.epochs,
+        "image_size": args.imgsz,
+        "batch": args.batch,
+        "device": args.device or "auto",
+        "seed": args.seed,
+        "dataset_manifest": str(manifest_path.resolve()) if manifest else None,
+        "split_strategy": manifest.get("split", {}).get("strategy") if manifest else "unknown",
+        "metrics": {str(key): float(value) for key, value in metrics.items()
+                    if isinstance(value, (int, float))},
+    }
+    summary_path = Path(result.save_dir) / "training-summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":
