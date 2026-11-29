@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isReplayExample, parseDataset } from './dataset';
+import { isReplayExample, mergeExamples, parseDataset } from './dataset';
 import type { ReplayExample } from './types';
 
 const validExample: ReplayExample = {
@@ -43,6 +43,15 @@ describe('replay dataset validation', () => {
       schemaVersion: 1,
       examples: [validExample, { ...validExample, action: { ...validExample.action, x: 50 } }]
     })).toThrow('Veri kümesinde yinelenen örnek kimliği var.');
+  });
+
+  it('skips examples already present when merging datasets', () => {
+    const duplicate = { ...validExample };
+    const newExample = { ...validExample, id: 'example-2' };
+    const merged = mergeExamples([validExample], [duplicate, newExample]);
+    expect(merged.examples.map(example => example.id)).toEqual(['example-1', 'example-2']);
+    expect(merged.added).toBe(1);
+    expect(merged.skipped).toBe(1);
   });
 
   it('rejects an invalid dataset schema', () => {
