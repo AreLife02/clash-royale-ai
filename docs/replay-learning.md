@@ -33,7 +33,7 @@ Replay Lab compares a normalized 8x8 RGB crop against user-labelled examples. It
 A frame match remains a proposal until a person reviews it. The reviewer selects the matching source video and match ID, identifies blue/red player, enters the observed elixir-before-play value, and can keep the suggested card or correct it to any catalogue card. Only the explicit confirmation action creates a card-play event. The event retains source ID, exact frame timestamp in milliseconds, match ID, player, card key and elixir value, and is marked human-verified. The not-a-card action rejects the proposal without creating an event. Similarity scores never become confidence or training labels. Duplicate event IDs and duplicate semantic identities (same source, match, timestamp, type, player and card) are rejected; appending the same verified event is idempotent. Learning metrics count only human-verified card-play events.
 
 ## Next stages
-1. Persist review history and an audit trail for approved/rejected proposals.
+1. Add review-history export and a clearer audit trail for approved/rejected proposals.
 2. Improve visual proposals with separate hand, arena and tower regions; card presence in hand must not be treated as proof of a card play.
 3. Build match-state observations from manually verified events before evaluating learned policies.
 4. Evaluate archetype-specific policies on separated train/validation matches to avoid match leakage.
