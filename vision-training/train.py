@@ -31,13 +31,14 @@ def main() -> None:
     manifest = None
     if manifest_path.is_file():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        strategy = manifest.get("split", {}).get("strategy", "")
-        if strategy.startswith("image-level") and not args.allow_image_level_split:
-            raise SystemExit(
-                "Training stopped: this dataset was split by image, not by match. "
-                "Re-export frames with video_id metadata or pass --allow-image-level-split "
-                "only for a clearly marked prototype run."
-            )
+    strategy = manifest.get("split", {}).get("strategy", "") if manifest else "unknown"
+    source_groups = manifest.get("split", {}).get("source_groups", 0) if manifest else 0
+    if (not strategy.startswith("grouped:") or source_groups < 2) and not args.allow_image_level_split:
+        raise SystemExit(
+            "Training stopped: a verified match-grouped dataset manifest with at least two matches "
+            "is required. Rebuild the dataset with video_id metadata. The explicit "
+            "--allow-image-level-split override is prototype-only and can produce misleading metrics."
+        )
 
     try:
         from ultralytics import YOLO
