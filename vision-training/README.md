@@ -1,6 +1,6 @@
 # Clash Royale vision model training
 
-This folder contains the first real detector-training pipeline. It does **not** include trained weights: a useful model requires a labeled replay dataset created in the desktop app.
+This folder contains the detector data and training pipeline. It does **not** include trained Clash Royale weights: a useful model requires a real, manually verified replay dataset collected by the desktop app or the replay-frame collector.
 
 
 ## 0. Automatically collect replay frames
@@ -90,6 +90,6 @@ The script requires a verified match-grouped manifest with at least two matches.
 ## Current limitations
 
 - This is a training pipeline, not a pretrained model. No automatic card/unit/tower/elixir recognition is active in the app yet.
-- The current four broad categories are not enough by themselves to distinguish individual cards; use consistent object names in the annotation label field.\n- Review `dataset-yolo/manifest.json` before training. Check class counts and the split strategy; stop if it reports the image-level fallback for a dataset containing multiple frames from the same match.
+- The four broad COCO categories are not enough by themselves to distinguish individual cards; use consistent object names in the annotation label field.
 - The app's runtime ONNX loading and inference integration is the next engineering step after a real model and representative dataset exist.
 - Elixir is often better handled as a dedicated HUD region/value recognizer rather than a generic object detector; this pipeline currently treats it as a box-labeled class.
