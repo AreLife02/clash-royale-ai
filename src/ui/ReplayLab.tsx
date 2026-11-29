@@ -50,6 +50,7 @@ export default function ReplayLab() {
   const [frameSession, setFrameSession] = useState('');
   const [videoId, setVideoId] = useState('');
   const [frameCount, setFrameCount] = useState(0);
+  const [frameMetadata, setFrameMetadata] = useState<Array<{ fileName: string; timestampMs: number }>>([]);
   const [frameIntervalChoice, setFrameIntervalChoice] = useState<2 | 5 | 10>(5);
   const [frameIntervalSeconds, setFrameIntervalSeconds] = useState<2 | 5 | 10>(5);
   const [framePage, setFramePage] = useState(0);
@@ -69,13 +70,7 @@ export default function ReplayLab() {
     if (!frameSession || !window.crReplay) return;
     let cancelled = false;
     const start = framePage * FRAMES_PER_PAGE;
-    const frames = Array.from({ length: Math.min(FRAMES_PER_PAGE, frameCount - start) }, (_, index) => {
-      const frameIndex = start + index;
-      return {
-        fileName: `frame-${String(frameIndex + 1).padStart(6, '0')}.jpg`,
-        timestampMs: frameIndex * frameIntervalSeconds * 1000
-      };
-    });
+    const frames = frameMetadata.slice(start, start + FRAMES_PER_PAGE);
     setFrameImages(frames);
     setSelectedFrame(null);
     Promise.all(frames.map(async frame => {
@@ -87,7 +82,7 @@ export default function ReplayLab() {
       if (!cancelled) setFrameFeedback(`Kareler yüklenemedi: ${String(error).slice(0, 160)}`);
     });
     return () => { cancelled = true; };
-  }, [frameSession, framePage, frameCount, frameIntervalSeconds]);
+  }, [frameSession, framePage, frameCount, frameMetadata]);
 
   async function selectVideoAndExtractFrames() {
     if (!window.crReplay) { setFrameFeedback('Bu işlem yalnızca masaüstü uygulamasında kullanılabilir.'); return; }
@@ -101,6 +96,7 @@ export default function ReplayLab() {
         setFrameSession(result.sessionId);
         setVideoId(result.videoId ?? result.sessionId);
         setFrameCount(result.frameCount);
+        setFrameMetadata(result.frames ?? []);
         const activeInterval = result.intervalSeconds ?? frameIntervalChoice;
         setFrameIntervalSeconds(activeInterval);
         setFramePage(0);
