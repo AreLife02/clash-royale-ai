@@ -16,7 +16,7 @@ export function replayExamplesToMatchObservations(
       id: `replay-${example.id}`,
       observedAt: example.createdAt,
       timestampSeconds: example.timestampSeconds,
-      source: 'manual',
+      source: 'manual' as const,
       confidence: 1,
       ownElixir: example.observation.ownElixir,
       opponentElixir: example.observation.opponentElixir,
