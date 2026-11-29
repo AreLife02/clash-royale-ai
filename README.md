@@ -37,7 +37,8 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 - YouTube IFrame Player API ile video süresini ve oynatma konumunu takip etme; karar anlarını zaman damgası olarak işaretleme.
 - Yerel videolarda video karesi yakalama ve kareler arasında gezinme; YouTube'da çapraz kaynak güvenlik sınırı nedeniyle görüntü karesi yerine zaman işareti kaydetme.
 - Oyuncu adı, iksir, maç aşaması, görülen rakip kartları, eldeki kartlar, oynanan kart ve normalize yerleşim koordinatlarını elle etiketleme.
-- Etiketleri sürümlü JSON veri kümesi olarak dışa/içe aktarma; etiketler uygulamanın yerel depolamasında tutulur.
+- Etiketleri sürümlü JSON veri kümesi olarak dışa/içe aktarma; metadata tarayıcı yerel depolamasında, yerel video kareleri ise IndexedDB içinde kalıcı ikili varlık olarak tutulur.
+- Yerel kareler, uygulama yeniden açıldığında etiketli örneklerle yeniden yüklenir; aynı kareye bağlı birden fazla örnek varsa kare son örnek silinene kadar korunur.
 - Etiketli örneklerden şeffaf en yakın komşu (nearest-neighbour) taklit başlangıç politikası.
 - Veri kümesi doğrulaması ve temel taklit politikası testleri.
 
@@ -52,7 +53,7 @@ Yerel video kareleri çıkarılır. YouTube videoları gömülü oynatıcıyla i
 3. **Bu kareyi yakala** ile kareyi kaydet.
 4. İksir, görülen kartlar, oynanan kart ve yaklaşık yerleşimi doğrula.
 5. **Kararı eğitim verisine ekle** ile örneği kaydet.
-6. Verileri JSON olarak dışa aktar ve başka kurulumlara aktar.
+6. Etiket metadata'sını JSON olarak dışa aktar. Not: Bu JSON dosyası IndexedDB'deki görüntü dosyalarını içermez; kare görüntülerinin başka bilgisayara taşınması için paketli medya dışa/içe aktarma adımı henüz eklenmedi.
 
 ## Gereksinimler
 
