@@ -129,12 +129,20 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
       setMessage('Önce videodan bir kare yakala ve oynanan kartı seç.');
       return;
     }
+    if (selectedCard.elixir > ownElixir) {
+      setMessage(`${selectedCard.name} için ${selectedCard.elixir} iksir gerekir; mevcut iksir ${ownElixir}.`);
+      return;
+    }
     const example: ReplayExample = {
       id: `example-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       sourcePlayer: sourcePlayer.trim() || 'Bilinmiyor',
       videoName,
       timestampSeconds: activeFrame.seconds,
-      observation,
+      observation: {
+        ...observation,
+        // The played card had to be in hand at the decision moment.
+        ownHand: [...new Set([...observation.ownHand, cardKey])]
+      },
       action: { cardKey, x, y },
       notes: notes.trim(),
       createdAt: new Date().toISOString()
