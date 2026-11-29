@@ -18,7 +18,7 @@ export type ReplayEvaluationPrediction = {
 export type ReplayEvaluationReport = {
   totalExamples: number;
   evaluatedExamples: number;
-  skippedWithoutOtherVideo: number;
+  skippedExamples: number;
   learnedCoverage: number;
   learnedTop1Accuracy: number | null;
   heuristicTop1Accuracy: number | null;
@@ -36,7 +36,7 @@ export type ReplayEvaluationReport = {
  */
 export function evaluateReplayDataset(examples: readonly ReplayExample[]): ReplayEvaluationReport {
   const predictions: ReplayEvaluationPrediction[] = [];
-  let skippedWithoutOtherVideo = 0;
+  let skippedExamples = 0;
   let learnedCorrect = 0;
   let heuristicCorrect = 0;
   let heuristicTop3Correct = 0;
@@ -47,7 +47,7 @@ export function evaluateReplayDataset(examples: readonly ReplayExample[]): Repla
   for (const example of examples) {
     const training = examples.filter(candidate => candidate.videoName !== example.videoName);
     if (!training.length) {
-      skippedWithoutOtherVideo += 1;
+      skippedExamples += 1;
       continue;
     }
 
@@ -56,7 +56,7 @@ export function evaluateReplayDataset(examples: readonly ReplayExample[]): Repla
       .filter((card): card is Card => Boolean(card));
     const expected = cardsByKey.get(example.action.cardKey);
     if (!expected || !ownHand.some(card => card.key === expected.key)) {
-      skippedWithoutOtherVideo += 1;
+      skippedExamples += 1;
       continue;
     }
 
@@ -110,7 +110,7 @@ export function evaluateReplayDataset(examples: readonly ReplayExample[]): Repla
   return {
     totalExamples: examples.length,
     evaluatedExamples: count,
-    skippedWithoutOtherVideo,
+    skippedExamples,
     learnedCoverage: count ? learnedCoverage / count : 0,
     learnedTop1Accuracy: count ? learnedCorrect / count : null,
     heuristicTop1Accuracy: count ? heuristicCorrect / count : null,
