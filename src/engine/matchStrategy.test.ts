@@ -20,6 +20,7 @@ describe('snapshot strategy integration', () => {
     expect(result.opponentCycle.totalPlays).toBe(6);
     expect(result.opponentCycle.queue).toEqual(['ice-spirit', 'cannon', 'log', 'hog-rider']);
     expect(result.activeThreats).toEqual(['hog-rider']);
+    expect(result.possibleOpponentHand).toEqual(['fireball']);
     expect(result.recommendations.length).toBeGreaterThan(0);
   });
   it('does not fabricate opponent elixir', () => {
