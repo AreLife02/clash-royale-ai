@@ -211,9 +211,16 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
   async function deleteExample(id: string) {
     const target = dataset.examples.find(example => example.id === id);
     if (target?.frameAssetId) {
-      try { await deleteFrameAsset(target.frameAssetId); } catch { /* Metadata deletion should still proceed. */ }
-      restoredAssetIdsRef.current.delete(target.frameAssetId);
-      setFrames(current => current.filter(frame => frame.id !== target.frameAssetId));
+      const stillReferenced = dataset.examples.some(example => example.id !== id && example.frameAssetId === target.frameAssetId);
+      if (!stillReferenced) {
+        try { await deleteFrameAsset(target.frameAssetId); } catch { /* Metadata deletion should still proceed. */ }
+        restoredAssetIdsRef.current.delete(target.frameAssetId);
+        setFrames(current => {
+          const removed = current.find(frame => frame.id === target.frameAssetId);
+          if (removed?.imageUrl) URL.revokeObjectURL(removed.imageUrl);
+          return current.filter(frame => frame.id !== target.frameAssetId);
+        });
+      }
     }
     setDataset(current => ({ ...current, examples: current.examples.filter(example => example.id !== id) }));
   }
