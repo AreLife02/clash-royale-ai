@@ -115,3 +115,20 @@ footer { margin-top: 20px; color: #65748b; font-size: 10px; text-align: center; 
 .vision-results li span { float: right; color: #8dd9b5; }
 .vision-results p { color: #d9bd7a; }
 @media (max-width: 720px) { .vision-controls { grid-template-columns: 1fr; } }
+
+.vision-review { margin-top: 14px; padding-top: 12px; border-top: 1px solid #303c50; color: #aab6c9; font-size: 10px; }
+.vision-review > p { line-height: 1.6; }
+.review-context { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.review-context label { display: grid; gap: 6px; margin: 8px 0; color: #aab6c9; font-size: 10px; }
+.review-context input, .review-context select, .vision-review-item select { width: 100%; min-width: 0; padding: 8px; border: 1px solid #354258; border-radius: 7px; color: #e8edf7; background: #111722; }
+.vision-review-item { margin-top: 9px; padding: 10px; border: 1px solid #303c50; border-radius: 9px; background: #151d29; }
+.vision-review-item > div:first-child { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.vision-review-item > div:first-child span { color: #9aaac1; }
+.vision-review-item label { display: grid; gap: 6px; margin: 10px 0 5px; }
+.vision-review-item .vision-actions { margin-top: 8px; }
+.review-status { color: #8dd9b5; }
+.vision-review-footnote { color: #9aaac1; font-size: 9px; }
+.vision-sample-list { display: grid; gap: 5px; margin-top: 8px; }
+.vision-sample-list > div { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.vision-sample-list button { border: 0; color: #e6a3a3; background: transparent; cursor: pointer; }
+@media (max-width: 980px) { .review-context { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
