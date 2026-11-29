@@ -135,3 +135,12 @@ Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik haml
 - Aynı videodan başka bağımsız örnek yoksa karar test dışında bırakılır. Geçersiz veya elde bulunmayan kartla etiketlenmiş karar da değerlendirmeye alınmaz.
 - Bu bir çevrimdışı etiket karşılaştırmasıdır; Clash Royale savaş simülatörü, kazanma oranı veya profesyonel oyuncu gücü ölçümü değildir.
 - Testler: `src/learning/evaluation.test.ts`.
+
+## Aşama 6 — sıralı karar zinciri denemesi
+
+- `src/learning/decisionChain.ts`, her etiketli videonun karar noktalarını zaman damgasına göre sıralayıp tek bir karar zinciri olarak işler.
+- Her videonun kararları, yalnızca diğer videolardan gelen örneklerle karşılaştırılır; aynı videodan eğitim/test sızıntısı yapılmaz.
+- Yasal hamle oranı, Top-1 karar uyuşması, Top-3 kapsaması, AI'ın seçtiği kartların toplam iksir maliyeti, etiketli hamle maliyeti ve en uzun doğru karar serisi ölçülür.
+- Replay Lab bu zincir ölçümlerini gösterir.
+- **Sınır:** Sonraki gözlemler kayıtlı replay'den alındığı için AI'ın seçtiği hamlenin oyun dünyasını değiştirdiği varsayılmaz. Bu bir sıralı karar testi; gerçek Clash Royale fizik simülatörü değildir.
+- Testler: `src/learning/decisionChain.test.ts`.
