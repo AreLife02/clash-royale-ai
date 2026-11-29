@@ -73,7 +73,7 @@ function normalizeImportedDecision(value: unknown, index: number): ReviewDecisio
   };
 }
 
-export function importReviewHistory(raw: string, existing: ReviewDecision[]): ReviewHistoryImportReport {
+export function normalizeStoredReviewHistory(value: unknown): ReviewDecision[] {\n  if (!Array.isArray(value)) return [];\n  return value.map((item, index) => normalizeImportedDecision(item, index)).filter((item): item is ReviewDecision => item !== null);\n}\n\nexport function importReviewHistory(raw: string, existing: ReviewDecision[]): ReviewHistoryImportReport {
   const errors: string[] = [];
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { return { decisions: existing, errors: ['İnceleme geçmişi JSON biçiminde değil.'], added: 0, skipped: 0 }; }
