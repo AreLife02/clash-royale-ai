@@ -41,13 +41,14 @@ function timestampLabel(timestampMs: number): string {
 }
 
 export default function CardVisionLab({
-  frames, selectedFrame, existingEvents, onVerifiedEvent, analysisScopeKey
+  frames, selectedFrame, existingEvents, onVerifiedEvent, analysisScopeKey, videoSessionKey
 }: {
   frames: Frame[];
   selectedFrame: Frame | null;
   existingEvents: ReplayEvent[];
   onVerifiedEvent: (event: ReplayEvent) => void;
   analysisScopeKey: string;
+  videoSessionKey: string;
 }) {
   const [samples, setSamples] = useState<CardVisualSample[]>(loadSamples);
   const [cardKey, setCardKey] = useState(cards.find(card => !card.special)?.key ?? 'knight');
@@ -180,7 +181,7 @@ export default function CardVisionLab({
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setMessage('Etiketli örnek silindi.');
   }
-  function reviewKey(prediction: Prediction): string { return JSON.stringify([sourceId, matchId.trim(), player, prediction.timestampMs, prediction.fileName]); }
+  function reviewKey(prediction: Prediction): string { return JSON.stringify([videoSessionKey, sourceId, matchId.trim(), player, prediction.timestampMs, prediction.fileName]); }
   function rejectAsNotCard(prediction: Prediction) {
     saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey, updatedAt: new Date().toISOString() });
     setMessage(`${timestampLabel(prediction.timestampMs)} karesi kart olayı olarak reddedildi; replay ve eğitim verisine eklenmedi.`);
