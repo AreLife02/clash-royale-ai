@@ -6,6 +6,7 @@ declare global {
       selectAndExtractFrames: () => Promise<{
         cancelled: boolean;
         sessionId?: string;
+        videoId?: string;
         frameCount?: number;
         outputDirectory?: string;
         manifestPath?: string;
