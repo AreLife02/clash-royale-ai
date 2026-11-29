@@ -26,7 +26,7 @@ Supported events: card-play, tower-damage, tower-destroyed, phase-change, and ma
 Replay Lab accepts a JSON array, validates source IDs and event fields, and stores valid records in the current device's local app storage. Invalid imports do not replace the previously saved event set. Machine-proposed records can be stored for review but do not count as human-verified card plays.
 
 ## Next stages
-1. Add a timestamped frame extraction workflow for user-selected local video files; do not scrape or redistribute copyrighted videos.
+1. Add image preview and timestamp mapping for extracted frames.
 2. Build card recognition proposals and keep confidence/provenance on every proposed event.
 3. Add an in-app human correction and approval workflow before training data is accepted.
 4. Train and evaluate archetype-specific policies on separated train/validation matches to avoid match leakage.
