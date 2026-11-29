@@ -37,6 +37,14 @@ describe('replay match adapter', () => {
     expect(result.opponentElixir).toBeNull();
   });
 
+  it('adds only new opponent plays when each frame stores cumulative history', () => {
+    const first = { ...example('first', 10), observation: { ...example('first', 10).observation, opponentPlayedCards: ['hog-rider', 'fireball'] } };
+    const second = { ...example('second', 20), observation: { ...example('second', 20).observation, opponentPlayedCards: ['hog-rider', 'fireball', 'ice-spirit'] } };
+    const third = { ...example('third', 30), observation: { ...example('third', 30).observation, opponentPlayedCards: ['hog-rider', 'fireball', 'ice-spirit'] } };
+    const result = replayExamplesToMatchObservations([first, second, third]);
+    expect(result.flatMap(item => item.opponentPlayedCards ?? [])).toEqual(['hog-rider', 'fireball', 'ice-spirit']);
+  });
+
   it('does not infer opponent played cards or unit positions from deck knowledge', () => {
     const [result] = replayExamplesToMatchObservations([example('one', 12)]);
     expect(result.opponentPlayedCards).toBeUndefined();
