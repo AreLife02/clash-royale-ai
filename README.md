@@ -126,3 +126,12 @@ Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik haml
 - Testler: `src/learning/replayMatchAdapter.test.ts` ve `src/engine/matchState.test.ts`.
 
 **Sınır:** Bu bağlantı insan tarafından etiketlenmiş replay kararlarıyla çalışır. YOLO modeli, gerçek otomatik tespit veya canlı oyun kontrolü henüz bağlı değildir.
+
+## Aşama 5 — Farklı maçlarla çevrimdışı değerlendirme
+
+- `src/learning/evaluation.ts`, her etiketli kararı yalnızca **başka videolardan** gelen örneklerle değerlendirir. Böylece aynı maçın yakın zamanlı karelerinin hem eğitim hem test verisine girmesi engellenir.
+- Öğrenilmiş taklit politikasının Top-1 doğruluğu ve kapsaması; başlangıç sezgiselinin Top-1 doğruluğu ve Top-3 kapsaması; tahmini yerleşim koordinatlarının ortalama mutlak hatası raporlanır.
+- Replay Lab içinde bu metrikler veri kümesi değiştikçe güncellenir.
+- Aynı videodan başka bağımsız örnek yoksa karar test dışında bırakılır. Geçersiz veya elde bulunmayan kartla etiketlenmiş karar da değerlendirmeye alınmaz.
+- Bu bir çevrimdışı etiket karşılaştırmasıdır; Clash Royale savaş simülatörü, kazanma oranı veya profesyonel oyuncu gücü ölçümü değildir.
+- Testler: `src/learning/evaluation.test.ts`.
