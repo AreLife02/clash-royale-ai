@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FRAME_INTERVAL_SECONDS, FRAME_INTERVAL_OPTIONS, MAX_EXTRACTED_FRAMES, frameTimestampMs, resolveFrameIntervalSeconds } from '../../../electron/frame-sampling';
+import { DEFAULT_FRAME_INTERVAL_SECONDS, FRAME_INTERVAL_OPTIONS, MAX_EXTRACTED_FRAMES, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from '../../../electron/frame-sampling';
 
 describe('replay frame sampling', () => {
   it('offers supported intervals and defaults to a balanced five seconds', () => {
@@ -16,15 +16,23 @@ describe('replay frame sampling', () => {
     expect(resolveFrameIntervalSeconds('2')).toBe(5);
   });
 
-  it('maps zero-based frame indices to exact video timestamps', () => {
-    expect(frameTimestampMs(0, 5)).toBe(0);
-    expect(frameTimestampMs(3, 2)).toBe(6000);
-    expect(frameTimestampMs(12, 10)).toBe(120000);
+  it('uses original selected-frame PTS values rather than nominal output intervals', () => {
+    const stderr = '[Parsed_showinfo_1] n: 0 pts: 74 pts_time:2.466667\\n[Parsed_showinfo_1] n: 1 pts: 224 pts_time:7.466667';
+    expect(parseSelectedFrameTimestamps(stderr)).toEqual([2467, 7467]);
   });
 
-  it('rejects invalid frame indices and keeps a bounded extraction size', () => {
-    expect(() => frameTimestampMs(-1, 5)).toThrow(RangeError);
-    expect(() => frameTimestampMs(1.5, 5)).toThrow(RangeError);
+  it('ignores invalid and negative timestamps in FFmpeg output', () => {
+    expect(parseSelectedFrameTimestamps('pts_time:N/A pts_time:-1 pts_time:3.25')).toEqual([3250]);
+  });
+
+  it('scales the FFmpeg timeout to long source videos while keeping a safe bound', () => {
+    expect(extractionTimeoutMs(60)).toBe(180_000);
+    expect(extractionTimeoutMs(5_554)).toBe(1_508_500);
+    expect(extractionTimeoutMs(Number.NaN)).toBe(600_000);
+    expect(extractionTimeoutMs(1_000_000)).toBe(3_600_000);
+  });
+
+  it('keeps a bounded extraction size', () => {
     expect(MAX_EXTRACTED_FRAMES).toBe(900);
   });
 });
