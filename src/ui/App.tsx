@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { cards, cardsByKey } from '../data/catalog';
 import { recommend } from '../engine/recommend';
+import ReplayLab from './ReplayLab';
 import type { Card, MatchState } from '../engine/types';
 
 const DEFAULT_DECK = ['knight', 'archers', 'fireball', 'giant', 'cannon', 'minions', 'musketeer', 'zap'];
@@ -19,6 +20,7 @@ export default function App() {
 
   const [deck, setDeck] = useState<string[]>(DEFAULT_DECK);
   const [query, setQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'strategy' | 'replay'>('strategy');
 
   const [hand, setHand] = useState([
     'knight',
@@ -92,7 +94,12 @@ export default function App() {
         <span>Uygulama canlı oyuna bağlanmaz. Analizler mevcut kart kataloğu ve strateji kurallarıyla üretilir.</span>
       </section>
 
-      <div className="layout">
+      <nav className="app-tabs" aria-label="Uygulama bölümleri">
+        <button className={activeTab === 'strategy' ? 'active' : ''} onClick={() => setActiveTab('strategy')}>Strateji laboratuvarı</button>
+        <button className={activeTab === 'replay' ? 'active' : ''} onClick={() => setActiveTab('replay')}>Maç analizi ve öğrenme</button>
+      </nav>
+
+      {activeTab === 'strategy' ? <div className="layout">
         <section className="panel">
           <h2>Maç durumunu gir</h2>
 
@@ -205,7 +212,7 @@ export default function App() {
             <p>Seçili el kartı: {hand.length}/4</p>
           </div>
         </section>
-      </div>
+      </div> : <ReplayLab />}
 
       <footer>
         Clash Royale AI · Bağımsız strateji analiz aracı · Hesap otomasyonu içermez
