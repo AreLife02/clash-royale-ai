@@ -1,0 +1,45 @@
+# ONNX vision adapter
+
+`src/learning/onnxDetector.ts` adapts a caller-owned ONNX Runtime session to the app's normalized `VisionFrameResult` contract.
+
+## Supported model contract
+
+- YOLOv8 detection export with a single output tensor shaped `[1, 4 + classCount, candidates]` or `[1, candidates, 4 + classCount]`.
+- Each candidate contains `centerX, centerY, width, height` followed by one confidence score per class. The adapter expects decoded class scores (no separate objectness channel).
+- Coordinates are measured in pixels in the square model input.
+- Input is RGB, NCHW, float32, normalized to `0..1`; frames are letterboxed with RGB `(114, 114, 114)`.
+- Class order must exactly match the training dataset/model class order.
+
+## Integration boundary
+
+The adapter deliberately does not bundle or load ONNX Runtime and does not choose a model file. The desktop app must supply:
+
+1. An ONNX Runtime-compatible session with `inputNames`, `outputNames`, and `run()`.
+2. A tensor factory that creates the runtime's float32 tensor.
+3. The exact ordered class list (`name` and semantic `kind`).
+
+Example wiring with an ONNX Runtime session:
+
+```ts
+const detector = createOnnxDetector({
+  session,
+  tensor: (data, dims) => new ort.Tensor('float32', data, dims),
+  classes: [
+    { name: 'card', kind: 'card' },
+    { name: 'unit', kind: 'unit' },
+    { name: 'tower', kind: 'tower' },
+    { name: 'elixir', kind: 'elixir' }
+  ]
+});
+const result = await detector.detect(videoElement);
+```
+
+The adapter performs letterboxing, RGB tensor preparation, output decoding, coordinate restoration, confidence filtering, validation, and class-aware NMS.
+
+## Current limitations
+
+- No ONNX Runtime package is installed or wired into the UI yet.
+- No trained Clash Royale `.onnx` weights are bundled; a model trained from the project's labeled dataset is still required.
+- This module does not capture the live game screen or send game inputs.
+- YOLOv5 outputs, segmentation/pose outputs, quantized-specific tensor handling, and models with a separate objectness channel are not supported by this decoder.
+- The adapter has unit tests for both output layouts and coordinate restoration; run `npm test` locally to execute the suite.
