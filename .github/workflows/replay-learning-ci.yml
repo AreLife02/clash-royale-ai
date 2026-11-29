@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/stage-4-replay-learning
+      - feature/youtube-replay-integration
   pull_request:
     branches:
       - main
