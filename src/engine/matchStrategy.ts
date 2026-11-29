@@ -57,7 +57,7 @@ export function analyzeMatchSnapshot(
       mode: '1v1', ownElixir, opponentElixir,
       ownTowerHp: snapshot.towers.own.value?.hp ?? null,
       opponentTowerHp: snapshot.towers.opponent.value?.hp ?? null,
-      ownHand, opponentKnownCards, opponentThreats, ownDeck: ownHand,
+      ownHand, opponentKnownCards, opponentPlayedCards: snapshot.opponentPlayedCards, opponentThreats, ownDeck: ownHand,
       phase: snapshot.phase, pressure
     };
     recommendations = recommendWithExamples(state, examples);
