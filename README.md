@@ -167,3 +167,16 @@ Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik haml
 - Model sınıfları `card_`, `unit_`, `tower_` veya `elixir_` önekiyle adlandırılmalıdır. Örnek: `unit_hog_rider`.
 
 **Sınırlar:** Depoda eğitilmiş ONNX ağırlığı yoktur. Model testi yalnızca seçilen tek görüntü üzerinde çalışır; video akışı, otomatik OCR, canlı oyun yakalama ve oyun girdisi gönderme henüz bağlı değildir.
+## Canlı ekran algılama ve model değerlendirme
+
+Model testi sekmesinde `.onnx` + aynı eğitimden gelen `classes.json` seçildikten sonra **Ekranımı analiz et** düğmesiyle Windows ekranı kullanıcı izniyle paylaşılabilir. Model, seçilen ekranı yaklaşık 2 FPS hızında analiz eder; kutular ve güven puanları gösterilir. Durdur düğmesi veya ekran paylaşımını sistemden kapatmak akışı keser. Bu özellik ekranı yalnızca okur, oyuna tıklamaz veya tuş göndermez.
+
+Eğitimden sonra held-out maç bazlı validation sonuçlarını ölçmek için:
+
+```powershell
+python vision-training/evaluate.py --model runs/clash-royale/detector/weights/best.pt --data dataset-yolo/data.yaml
+```
+
+Rapor `evaluation-results.json` içine genel ve sınıf bazlı precision, recall, mAP50 ve mAP50-95 metriklerini yazar. Video bazlı ayırma metadatası bulunmayan image-level veri setlerinde değerlendirme güvenilir olmayabileceği için komut çalışmayı durdurur.
+
+**Otomatik hamle gönderimi hâlâ kapalıdır.** Güvenlik kapısı mevcut olsa da bu projede işletim sistemi giriş adaptörü, doğrulanmış canlı maç durumu çıkarımı ve gerçek ağırlıklarla doğrulama bulunmuyor.
