@@ -5,7 +5,7 @@ import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learnin
 import type { ReplayEvent } from '../learning/types';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
-  DEFAULT_CARD_CROP, DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
+  DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
   type CardVisualSample, type CropRegion, type VisionRegionType
 } from '../learning/vision';
 
@@ -23,7 +23,7 @@ function loadSamples(): CardVisualSample[] {
       sample && typeof sample.id === 'string' && typeof sample.cardKey === 'string' &&
       Array.isArray(sample.feature) && sample.feature.length === 192 &&
       sample.feature.every((part: unknown) => typeof part === 'number' && Number.isFinite(part)) &&
-      sample.region && typeof sample.sourceFrame === 'string' && Number.isFinite(sample.timestampMs)
+      sample.region && (sample.regionType === undefined || sample.regionType === 'hand' || sample.regionType === 'arena' || sample.regionType === 'towers') && typeof sample.sourceFrame === 'string' && Number.isFinite(sample.timestampMs)
     );
   } catch { return []; }
 }
@@ -145,7 +145,7 @@ export default function CardVisionLab({
       const results: Prediction[] = [];
       for (const frame of usable) {
         try {
-          const feature = await extractCardFeature(frame.dataUrl!, region);
+          const feature = await extractCardFeature(frame.dataUrl!, regions.hand);
           results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, matches: rankCardMatches(feature, handSamples, 3) });
         } catch (error) {
           results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, matches: [], error: String(error) });
