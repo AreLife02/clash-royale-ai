@@ -3,6 +3,7 @@ import { cards } from '../data/catalog';
 import { replaySources } from '../learning/sources';
 import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
 import type { ReplayEvent } from '../learning/types';
+import { appendReviewDecision, latestReviewDecision, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_CARD_CROP, extractCardFeature, rankCardMatches,
   type CardVisualSample, type CropRegion
@@ -10,7 +11,6 @@ import {
 
 type Frame = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
 type Prediction = { fileName: string; timestampMs: number; matches: ReturnType<typeof rankCardMatches>; error?: string };
-type ReviewDecision = { frameKey: string; timestampMs: number; decision: 'not-card' | 'verified'; cardKey?: string; updatedAt: string };
 const STORAGE_KEY = 'clash-royale-ai.card-vision-samples.v1';
 const REVIEW_STORAGE_KEY = 'clash-royale-ai.card-vision-reviews.v1';
 
@@ -67,9 +67,19 @@ export default function CardVisionLab({
     setRegion(current => ({ ...current, [field]: Math.max(0, Math.min(1, numeric / 100)) }));
   }
   function saveDecision(decision: ReviewDecision) {
-    const next = [...decisions.filter(item => item.frameKey !== decision.frameKey), decision];
+    const next = appendReviewDecision(decisions, decision);
     setDecisions(next);
     localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(next));
+  }
+  function downloadReviewHistory(format: 'json' | 'csv') {
+    const content = format === 'json' ? serializeReviewHistory(decisions) : reviewHistoryToCsv(decisions);
+    const blob = new Blob([content], { type: format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `clash-royale-review-history.${format}`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
   async function saveLabelledSample() {
     if (!selectedFrame?.dataUrl) { setMessage('Önce galeriden bir kare seç.'); return; }
@@ -118,9 +128,9 @@ export default function CardVisionLab({
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setMessage('Etiketli örnek silindi.');
   }
-  function reviewKey(prediction: Prediction): string { return [sourceId, matchId.trim(), player, prediction.timestampMs, prediction.fileName].join('|'); }
+  function reviewKey(prediction: Prediction): string { return JSON.stringify([sourceId, matchId.trim(), player, prediction.timestampMs, prediction.fileName]); }
   function rejectAsNotCard(prediction: Prediction) {
-    saveDecision({ frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', updatedAt: new Date().toISOString() });
+    saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey, updatedAt: new Date().toISOString() });
     setMessage(`${timestampLabel(prediction.timestampMs)} karesi kart olayı olarak reddedildi; replay ve eğitim verisine eklenmedi.`);
   }
   function confirmCard(prediction: Prediction) {
@@ -135,7 +145,7 @@ export default function CardVisionLab({
         return;
       }
       onVerifiedEvent(event);
-      saveDecision({ frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'verified', cardKey: event.cardKey, updatedAt: new Date().toISOString() });
+      saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'verified', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, cardKey: event.cardKey, suggestedCardKey: prediction.matches[0]?.cardKey, eventId: event.id, elixirBefore: event.elixirBefore, updatedAt: new Date().toISOString() });
       setMessage(`${timestampLabel(prediction.timestampMs)} zamanındaki ${cards.find(card => card.key === event.cardKey)?.name ?? event.cardKey} olayı insan tarafından doğrulandı ve replay kayıtlarına eklendi.`);
     } catch (error) {
       setMessage(String(error));
@@ -181,6 +191,14 @@ export default function CardVisionLab({
           ))}</div>
         </div>
       )}
+      <div className="review-audit">
+        <div className="review-audit-head">
+          <div><strong>İnceleme geçmişi</strong><span>{decisions.length} kayıt · {decisions.filter(item => item.decision === 'verified').length} onay · {decisions.filter(item => item.decision === 'not-card').length} ret</span></div>
+          <div className="vision-actions"><button type="button" onClick={() => downloadReviewHistory('json')} disabled={!decisions.length}>JSON dışa aktar</button><button type="button" onClick={() => downloadReviewHistory('csv')} disabled={!decisions.length}>CSV dışa aktar</button></div>
+        </div>
+        {decisions.length > 0 ? <ol>{decisions.slice(-8).reverse().map((item, index) => <li key={item.id ?? `${item.frameKey}-${index}`}><span>{item.decision === 'verified' ? 'Onaylandı' : 'Kart değil'} · {item.fileName ?? item.frameKey} · {timestampLabel(item.timestampMs)} · {item.cardKey ?? item.suggestedCardKey ?? 'Kart belirtilmedi'}</span><small>{new Date(item.updatedAt).toLocaleString()}</small></li>)}</ol> : <p>Henüz insan inceleme kararı kaydedilmedi.</p>}
+        <p>Geçmiş kayıtları silinmez veya üzerine yazılmaz. JSON tam kayıtları, CSV ise tablo analizini dışa aktarır.</p>
+      </div>
       {predictions.length > 0 && (
         <div className="vision-review">
           <strong>İnsan incelemesi ve olay kaydı</strong>
@@ -202,7 +220,7 @@ export default function CardVisionLab({
             </label>
           </div>
           {predictions.map(prediction => {
-            const decision = decisions.find(item => item.frameKey === reviewKey(prediction));
+            const decision = latestReviewDecision(decisions, reviewKey(prediction));
             const selectedCard = selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey ?? availableCards[0]?.key ?? '';
             return (
               <article className="vision-review-item" key={prediction.fileName}>
