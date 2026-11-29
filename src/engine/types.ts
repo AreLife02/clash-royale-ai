@@ -14,6 +14,8 @@ export type MatchState = {
   opponentTowerHp: number | null;
   ownHand: Card[];
   opponentKnownCards: Card[];
+  /** Confirmed opponent plays in chronological order. */
+  opponentPlayedCards?: string[];
   /** Currently tracked opponent units, not merely cards known to be in the deck. */
   opponentThreats?: Card[];
   ownDeck: Card[];
