@@ -13,12 +13,19 @@ const state: MatchState = {
   phase: 'single', pressure: 'medium'
 };
 
-function sample(id: string, cardKey: string, observation = {
-  ownElixir: 6, opponentElixir: 4, phase: 'single' as const,
-  opponentCards: [], ownHand: ['cannon', 'knight']
-}): ReplayExample {
+function sample(
+  id: string,
+  cardKey: string,
+  observation = {
+    ownElixir: 6,
+    opponentElixir: 4,
+    phase: 'single' as const,
+    opponentCards: [] as string[],
+    ownHand: ['cannon', 'knight']
+  }
+): ReplayExample {
   return {
-    id, sourcePlayer: 'Mohammed Light', videoName: 'match.mp4', timestampSeconds: 20,
+    id, sourcePlayer: 'Bilinmiyor', videoName: 'match.mp4', timestampSeconds: 20,
     observation,
     action: { cardKey, x: 45, y: 55 }, notes: '', createdAt: new Date(0).toISOString()
   };
@@ -35,7 +42,18 @@ describe('recommendWithExamples', () => {
     expect(result[0].title).not.toContain('Öğrenilmiş örnek');
   });
 
-  it('falls back to the baseline when replay examples describe a distant match state', () => {\n    const result = recommendWithExamples(state, [sample('far', 'cannon', {\n      ownElixir: 0, opponentElixir: 10, phase: 'overtime',\n      opponentCards: ['golem', 'lightning'], ownHand: ['lava-hound', 'balloon']\n    })]);\n    expect(result[0].title).not.toContain('Öğrenilmiş örnek');\n  });\n\n  it('keeps baseline recommendations when there are no examples', () => {
+  it('falls back to the baseline when replay examples describe a distant match state', () => {
+    const result = recommendWithExamples(state, [sample('far', 'cannon', {
+      ownElixir: 0,
+      opponentElixir: 10,
+      phase: 'overtime',
+      opponentCards: ['golem', 'lightning'],
+      ownHand: ['lava-hound', 'balloon']
+    })]);
+    expect(result[0].title).not.toContain('Öğrenilmiş örnek');
+  });
+
+  it('keeps baseline recommendations when there are no examples', () => {
     expect(recommendWithExamples(state, [])).toEqual(expect.any(Array));
     expect(recommendWithExamples(state, [])[0].title).not.toContain('Öğrenilmiş örnek');
   });
