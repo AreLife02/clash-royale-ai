@@ -56,14 +56,18 @@ export function splitHandRegionIntoSlots(region: CropRegion): Array<{ slotIndex:
   }));
 }
 
+function sameVisibleCrop(left: CropRegion, right: CropRegion): boolean {
+  return sameCropRegion(normalizeHandRegion(left) ?? left, normalizeHandRegion(right) ?? right);
+}
+
 /** Unmarked records are legacy whole-hand samples; slot samples require explicit provenance. */
 export function matchesWholeHandSample(sample: Pick<CardVisualSample, 'region' | 'slotIndex'>, region: CropRegion): boolean {
-  return sample.slotIndex === undefined && sameCropRegion(sample.region, normalizeHandRegion(region) ?? region);
+  return sample.slotIndex === undefined && sameVisibleCrop(sample.region, region);
 }
 
 /** A slot sample can only be reused for the same slot and the same visible crop geometry. */
 export function matchesHandSlotSample(sample: Pick<CardVisualSample, 'region' | 'slotIndex'>, slotIndex: HandSlotIndex, region: CropRegion): boolean {
-  return sample.slotIndex === slotIndex && sameCropRegion(sample.region, region);
+  return sample.slotIndex === slotIndex && sameVisibleCrop(sample.region, region);
 }
 
 /** Exact normalized crop comparison prevents legacy whole-hand samples matching slot crops. */
