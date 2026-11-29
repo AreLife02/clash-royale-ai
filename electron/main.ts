@@ -1,12 +1,14 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const execFileAsync = promisify(execFile);
 const MAX_FRAMES = 180;
 const FRAME_INTERVAL_SECONDS = 10;
+const SESSION_ID = /^\d+$/;
+const FRAME_NAME = /^frame-\d{6}\.jpg$/;
 
 async function selectAndExtractFrames() {
   const selection = await dialog.showOpenDialog({
@@ -16,7 +18,8 @@ async function selectAndExtractFrames() {
   });
   if (selection.canceled || !selection.filePaths[0]) return { cancelled: true };
 
-  const outputDirectory = path.join(app.getPath('userData'), 'replay-frames', String(Date.now()));
+  const sessionId = String(Date.now());
+  const outputDirectory = path.join(app.getPath('userData'), 'replay-frames', sessionId);
   await mkdir(outputDirectory, { recursive: true });
   const outputPattern = path.join(outputDirectory, 'frame-%06d.jpg');
   const args = [
@@ -28,26 +31,42 @@ async function selectAndExtractFrames() {
   try {
     await execFileAsync('ffmpeg', args, { timeout: 180000, maxBuffer: 8 * 1024 * 1024 });
     const files = await readdir(outputDirectory);
-    const frameCount = files.filter(file => /^frame-\\d{6}\\.jpg$/.test(file)).length;
+    const frameFiles = files.filter(file => FRAME_NAME.test(file)).sort();
+    const frameCount = frameFiles.length;
     if (!frameCount) return { cancelled: false, error: 'Videodan kare çıkarılamadı.' };
     const manifestPath = path.join(outputDirectory, 'manifest.json');
     const manifest = {
       schemaVersion: 1,
       sourceFileName: path.basename(selection.filePaths[0]),
       intervalSeconds: FRAME_INTERVAL_SECONDS,
-      frames: Array.from({ length: frameCount }, (_, index) => ({
-        fileName: `frame-${String(index + 1).padStart(6, '0')}.jpg`,
+      frames: frameFiles.map((fileName, index) => ({
+        fileName,
         timestampMs: index * FRAME_INTERVAL_SECONDS * 1000
       }))
     };
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
-    return { cancelled: false, frameCount, outputDirectory, manifestPath };
+    return { cancelled: false, sessionId, frameCount, outputDirectory, manifestPath };
   } catch (error) {
     const message = String(error);
     if (message.includes('ENOENT') || message.toLowerCase().includes('not found')) {
       return { cancelled: false, error: 'FFmpeg bulunamadı. Kare çıkarımı için FFmpeg kurup PATH içine eklemelisin.' };
     }
     return { cancelled: false, error: `Video işlenemedi: ${message.slice(0, 240)}` };
+  }
+}
+
+async function readExtractedFrame(sessionId: string, fileName: string) {
+  if (!SESSION_ID.test(sessionId) || !FRAME_NAME.test(fileName)) {
+    return { error: 'Geçersiz kare isteği.' };
+  }
+  const root = path.resolve(app.getPath('userData'), 'replay-frames');
+  const filePath = path.resolve(root, sessionId, fileName);
+  if (!filePath.startsWith(root + path.sep)) return { error: 'Kare yolu geçersiz.' };
+  try {
+    const bytes = await readFile(filePath);
+    return { dataUrl: `data:image/jpeg;base64,${bytes.toString('base64')}` };
+  } catch {
+    return { error: 'Kare dosyası okunamadı.' };
   }
 }
 
@@ -91,6 +110,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   ipcMain.handle('replay:select-and-extract', selectAndExtractFrames);
+  ipcMain.handle('replay:read-frame', (_event, sessionId: string, fileName: string) => readExtractedFrame(sessionId, fileName));
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
