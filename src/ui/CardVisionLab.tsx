@@ -3,6 +3,7 @@ import { cards } from '../data/catalog';
 import { replaySources } from '../learning/sources';
 import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
 import type { ReplayEvent } from '../learning/types';
+import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
@@ -10,7 +11,7 @@ import {
 } from '../learning/vision';
 
 type Frame = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
-type Prediction = { fileName: string; timestampMs: number; matches: ReturnType<typeof rankCardMatches>; error?: string };
+type Prediction = { fileName: string; timestampMs: number; matches: ReturnType<typeof rankCardMatches>; feature?: number[]; error?: string };
 const STORAGE_KEY = 'clash-royale-ai.card-vision-samples.v1';
 const REGION_STORAGE_KEY = 'clash-royale-ai.card-vision-regions.v1';
 const REVIEW_STORAGE_KEY = 'clash-royale-ai.card-vision-reviews.v1';
@@ -62,6 +63,7 @@ export default function CardVisionLab({
   });
   const region = regions[activeRegion];
   const [predictions, setPredictions] = useState<Prediction[]>([]);
+  const [temporalCandidates, setTemporalCandidates] = useState<HandChangeCandidate[]>([]);
   const [selectedCards, setSelectedCards] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<ReviewDecision[]>(loadReviewDecisions);
   const [sourceId, setSourceId] = useState(replaySources[0]?.id ?? '');
@@ -140,19 +142,21 @@ export default function CardVisionLab({
     if (!usable.length) { setMessage('Analiz edilecek yüklenmiş kare yok.'); return; }
     setBusy(true);
     setPredictions([]);
+    setTemporalCandidates([]);
     setMessage('Görüntüler karşılaştırılıyor...');
     try {
       const results: Prediction[] = [];
       for (const frame of usable) {
         try {
           const feature = await extractCardFeature(frame.dataUrl!, regions.hand);
-          results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, matches: rankCardMatches(feature, handSamples, 3) });
+          results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, feature, matches: rankCardMatches(feature, handSamples, 3) });
         } catch (error) {
           results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, matches: [], error: String(error) });
         }
       }
       setPredictions(results);
-      setMessage(`${results.length} kare analiz edildi. Hiçbir öneri insan onayı olmadan eğitim verisine aktarılmaz.`);
+      setTemporalCandidates(findHandChangeCandidates(results.filter((item): item is Prediction & { feature: number[] } => Boolean(item.feature)).map(item => ({ fileName: item.fileName, timestampMs: item.timestampMs, feature: item.feature }))));
+      setMessage(`${results.length} kare analiz edildi. Görsel değişim işaretleri yalnızca inceleme önerisidir; olay kaydı oluşturmaz.`);
     } catch (error) {
       setMessage(`Analiz başarısız: ${String(error)}`);
     } finally { setBusy(false); }
@@ -240,6 +244,23 @@ export default function CardVisionLab({
         {decisions.length > 0 ? <ol>{decisions.slice(-8).reverse().map((item, index) => <li key={item.id ?? `${item.frameKey}-${index}`}><span>{item.decision === 'verified' ? 'Onaylandı' : 'Kart değil'} · {item.fileName ?? item.frameKey} · {timestampLabel(item.timestampMs)} · {item.cardKey ?? item.suggestedCardKey ?? 'Kart belirtilmedi'}</span><small>{new Date(item.updatedAt).toLocaleString()}</small></li>)}</ol> : <p>Henüz insan inceleme kararı kaydedilmedi.</p>}
         <p>Geçmiş kayıtları silinmez veya üzerine yazılmaz. JSON tam kayıtları, CSV ise tablo analizini dışa aktarır.</p>
       </div>
+      {predictions.length > 0 && (
+        <div className="temporal-review">
+          <strong>Ardışık kare değişimleri · İnceleme önerileri</strong>
+          <p>Kart eli görüntüsü ardışık kareler arasında belirgin değiştiğinde işaretlenir. Bu, kartın oynandığını veya hangi kartın kaybolduğunu kanıtlamaz. Kareler 10 saniye arayla çıkarıldığı için aradaki hamleler kaçabilir.</p>
+          {temporalCandidates.length ? (
+            <ol>
+              {temporalCandidates.map((candidate, index) => (
+                <li key={`${candidate.beforeFileName}-${candidate.afterFileName}-${index}`}>
+                  <span>{timestampLabel(candidate.fromTimestampMs)} → {timestampLabel(candidate.toTimestampMs)}</span>
+                  <small>{candidate.beforeFileName} → {candidate.afterFileName} · RGB görüntü farkı: {(candidate.changeScore * 100).toFixed(1)}%</small>
+                </li>
+              ))}
+            </ol>
+          ) : <p>Bu sayfadaki ardışık karelerde eşik üstü bir görüntü değişimi bulunmadı.</p>}
+          <p className="temporal-footnote">Fark yüzdesi olasılık veya güven skoru değildir. Bu işaretler ReplayEvent oluşturmaz ve öğrenme metriklerine girmez.</p>
+        </div>
+      )}
       {predictions.length > 0 && (
         <div className="vision-review">
           <strong>İnsan incelemesi ve olay kaydı</strong>
