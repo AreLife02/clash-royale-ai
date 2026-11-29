@@ -1,6 +1,8 @@
+import { useEffect, useMemo, useState } from 'react';
 import { replaySources } from '../learning/sources';
-import { summarizeLearningCoverage } from '../learning/metrics';
-import type { ReplaySource } from '../learning/types';
+import { countReviewedCardPlays, summarizeLearningCoverage } from '../learning/metrics';
+import { importReplayEvents } from '../learning/import';
+import type { ReplayEvent, ReplaySource } from '../learning/types';
 
 const kindLabel: Record<ReplaySource['kind'], string> = {
   'professional-match': 'Profesyonel maç',
@@ -18,23 +20,54 @@ function duration(seconds?: number): string {
     ? `${Math.floor(seconds / 3600)} sa ${Math.floor((seconds % 3600) / 60)} dk`
     : `${Math.floor(seconds / 60)} dk`;
 }
+const STORAGE_KEY = 'clash-royale-ai.replay-events.v1';
+function loadSavedEvents(): ReplayEvent[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const result = importReplayEvents(raw, new Set(replaySources.map(source => source.id)));
+    return result.errors.length ? [] : result.events;
+  } catch {
+    return [];
+  }
+}
 export default function ReplayLab() {
-  const coverage = summarizeLearningCoverage(replaySources, []);
+  const [eventJson, setEventJson] = useState('[]');
+  const [events, setEvents] = useState<ReplayEvent[]>(loadSavedEvents);
+  const [importFeedback, setImportFeedback] = useState<string[]>([]);
+  const [feedbackIsError, setFeedbackIsError] = useState(false);
+  const coverage = useMemo(() => summarizeLearningCoverage(replaySources, events), [events]);
   const professional = replaySources.filter(source => source.kind === 'professional-match').length;
   const deckFocused = replaySources.filter(source => source.kind === 'deck-gameplay').length;
+  const reviewedPlays = countReviewedCardPlays(events);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+  }, [events]);
+
+  function validateAndSaveEvents() {
+    const report = importReplayEvents(eventJson, new Set(replaySources.map(source => source.id)));
+    setImportFeedback([...report.errors, ...report.warnings]);
+    setFeedbackIsError(report.errors.length > 0);
+    if (!report.errors.length) {
+      setEvents(report.events);
+      if (!report.warnings.length) setImportFeedback([`${report.events.length} olay doğrulandı ve bu cihazda saklandı.`]);
+    }
+  }
+
   return (
     <section className="panel replay-panel">
       <div className="section-title">
         <div>
           <h2>Replay Learning · Video havuzu</h2>
-          <p>Kaynaklar hazır; etiketlenmiş maç olayı henüz içe aktarılmadı.</p>
+          <p>Kaynaklar ve doğrulanmış maç olayları</p>
         </div>
         <span className="pill">{replaySources.length} kaynak</span>
       </div>
       <div className="replay-stats">
         <div><strong>{professional}</strong><span>Profesyonel maç</span></div>
         <div><strong>{deckFocused}</strong><span>Deste oynanışı</span></div>
-        <div><strong>0</strong><span>Doğrulanmış olay</span></div>
+        <div><strong>{reviewedPlays}</strong><span>Doğrulanmış kart olayı</span></div>
       </div>
       <div className="replay-list">
         {replaySources.map(source => (
@@ -51,9 +84,20 @@ export default function ReplayLab() {
           </article>
         ))}
       </div>
+      <div className="replay-import">
+        <h3>Maç olaylarını içe aktar</h3>
+        <p>İnsan tarafından kontrol edilmiş olay JSON dizisini yapıştır. Zaman damgası videonun başlangıcından itibaren milisaniye olmalı.</p>
+        <textarea value={eventJson} onChange={event => setEventJson(event.target.value)} spellCheck={false} aria-label="Replay event JSON" />
+        <button type="button" onClick={validateAndSaveEvents}>Doğrula ve bu cihaza kaydet</button>
+        {importFeedback.length > 0 && (
+          <ul className={feedbackIsError ? 'import-feedback error' : 'import-feedback'}>
+            {importFeedback.map((message, index) => <li key={index}>{message}</li>)}
+          </ul>
+        )}
+      </div>
       <div className="coverage-note">
         <strong>Öğrenme durumu</strong>
-        <p>{coverage.length} arketip kaynaklarla eşleştirildi. Video izleme veya kaynak ekleme tek başına eğitim verisi sayılmaz; kart olayları zaman damgası ve iksir bilgisiyle doğrulanmalı.</p>
+        <p>{coverage.length} arketip kaynaklarla eşleştirildi. Şu an {events.length} olay kaydı saklanıyor; {reviewedPlays} kart oynama olayı insan tarafından doğrulanmış. Kaynak izlemek tek başına eğitim verisi sayılmaz.</p>
       </div>
     </section>
   );
