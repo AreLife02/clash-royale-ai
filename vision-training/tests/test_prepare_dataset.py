@@ -85,6 +85,19 @@ class PrepareDatasetTests(unittest.TestCase):
             self.assertEqual(split_by_id[1], split_by_id[3])
             self.assertEqual(split_by_id[2], split_by_id[4])
 
+
+    def test_rejects_identical_image_content_across_splits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            coco, images = self.make_fixture(root)
+            (images / "frame-b.jpg").write_bytes((images / "frame-a.jpg").read_bytes())
+            data = json.loads(coco.read_text(encoding="utf-8"))
+            data["images"][0]["video_id"] = "match-a"
+            data["images"][1]["video_id"] = "match-b"
+            coco.write_text(json.dumps(data), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Identical image content appears"):
+                convert(coco, images, root / "out", 0.5, 42)
+
     def test_rejects_path_traversal_and_windows_paths(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
