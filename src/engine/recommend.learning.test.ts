@@ -16,7 +16,7 @@ const state: MatchState = {
 function sample(
   id: string,
   cardKey: string,
-  observation = {
+  observation: ReplayExample['observation'] = {
     ownElixir: 6,
     opponentElixir: 4,
     phase: 'single' as const,
