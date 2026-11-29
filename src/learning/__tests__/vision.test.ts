@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { rankCardMatches, visualFeatureDistance, type CardVisualSample } from '../vision';
+
+const sample = (cardKey: string, feature: number[]): CardVisualSample => ({
+  id: cardKey, cardKey, feature, region: { x: 0, y: 0, width: 1, height: 1 },
+  sourceFrame: 'frame-000001.jpg', timestampMs: 0, createdAt: '2026-01-01T00:00:00.000Z'
+});
+
+describe('card visual matching', () => {
+  it('returns zero distance for identical feature vectors', () => {
+    expect(visualFeatureDistance([0, 0.5, 1], [0, 0.5, 1])).toBe(0);
+  });
+  it('returns maximum normalized distance for opposite RGB vectors', () => {
+    expect(visualFeatureDistance([0, 0, 0], [1, 1, 1])).toBe(1);
+  });
+  it('ranks the nearest labelled card first and keeps one result per card', () => {
+    const matches = rankCardMatches([0, 0, 0], [
+      sample('hog-rider', [0.2, 0.2, 0.2]),
+      sample('knight', [0.8, 0.8, 0.8]),
+      sample('hog-rider', [0.1, 0.1, 0.1])
+    ]);
+    expect(matches.map(match => match.cardKey)).toEqual(['hog-rider', 'knight']);
+    expect(matches[0].similarity).toBe(90);
+  });
+  it('ignores malformed feature dimensions', () => {
+    expect(rankCardMatches([0, 0], [sample('knight', [0])])).toEqual([]);
+  });
+});

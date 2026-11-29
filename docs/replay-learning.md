@@ -36,3 +36,7 @@ This step only extracts and displays frames; it does not recognize cards or labe
 3. Train and evaluate archetype-specific policies on separated train/validation matches to avoid match leakage.
 
 The seed registry is deliberately small (eight candidates). Expand it only with stable, directly checked video links and clear player/archetype metadata. Prefer official tournament sources for competitive play; creator gameplay is useful for focused deck behaviour but must not be mislabeled as CRL footage.
+
+## Experimental card image matching
+Replay Lab includes an experimental, local-only visual matching workflow. A user selects a frame, chooses its card label, and saves the pixels from a configurable normalized crop (x/y/width/height in percent). The sample feature is an 8×8 RGB grid and is stored in localStorage with its card key and source timestamp. The user can compare the same crop from loaded frames against saved samples; the engine returns the nearest labelled example per card and a visual similarity score.
+This is not a pretrained card detector, OCR system, calibrated confidence model, or proof that a card was played. It cannot recognize a card until at least one sample for that card is labelled, and it assumes the crop refers to the same screen region across frames. Scores are similarity percentages, not probabilities. Users should add multiple samples per card and manually verify proposed matches before converting them into replay events. Samples remain on the device and can be cleared in Replay Lab.
