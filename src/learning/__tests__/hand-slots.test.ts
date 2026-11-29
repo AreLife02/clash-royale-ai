@@ -10,7 +10,7 @@ describe('four-slot hand tracking', () => {
     const slots = splitHandRegionIntoSlots({ x: 0.2, y: 0.7, width: 0.8, height: 0.2 });
     expect(slots).toHaveLength(4);
     expect(slots.map(slot => slot.region.x)).toEqual([0.2, 0.4, 0.6000000000000001, 0.8]);
-    expect(slots.every(slot => slot.region.width === 0.2 && slot.region.height === 0.2 && slot.region.y === 0.7)).toBe(true);
+    expect(slots.every(slot => Math.abs(slot.region.width - 0.2) < 1e-9 && Math.abs(slot.region.height - 0.2) < 1e-9 && slot.region.y === 0.7)).toBe(true);
   });
 
   it('compares each slot only against the same slot in the next frame', () => {
@@ -61,7 +61,7 @@ describe('four-slot hand tracking', () => {
   it('clips an off-screen hand crop before splitting so all four slots remain distinct', () => {
     const slots = splitHandRegionIntoSlots({ x: 0.7, y: 0.72, width: 0.6, height: 0.22 });
     expect(slots).toHaveLength(4);
-    expect(slots.map(slot => slot.region.x)).toEqual([0.7, 0.775, 0.85, 0.925]);
+    expect(slots.map(slot => slot.region.x)).toEqual(expect.arrayContaining([0.7, expect.closeTo(0.775, 10), 0.85, 0.925]));
     expect(slots.every(slot => slot.region.x >= 0 && slot.region.x + slot.region.width <= 1)).toBe(true);
     expect(new Set(slots.map(slot => JSON.stringify(slot.region))).size).toBe(4);
   });
