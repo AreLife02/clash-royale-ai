@@ -62,7 +62,8 @@ function stateDistance(a: ReplayObservation, b: ReplayObservation): number {
   const phaseDistance = a.phase === b.phase ? 0 : 0.25;
   const opponentDistance = setDistance(a.opponentCards, b.opponentCards) * 0.35;
   const handDistance = setDistance(a.ownHand, b.ownHand) * 0.25;
-  return elixirDistance + phaseDistance + opponentDistance + handDistance;
+  const playHistoryDistance = sequenceDistance((a.opponentPlayedCards ?? []).slice(-4), (b.opponentPlayedCards ?? []).slice(-4)) * 0.2;
+  return elixirDistance + phaseDistance + opponentDistance + handDistance + playHistoryDistance;
 }
 
 function setDistance(left: readonly string[], right: readonly string[]): number {
@@ -73,4 +74,15 @@ function setDistance(left: readonly string[], right: readonly string[]): number 
   let intersection = 0;
   a.forEach(value => { if (b.has(value)) intersection += 1; });
   return 1 - intersection / union.size;
+}
+
+
+function sequenceDistance(left: readonly string[], right: readonly string[]): number {
+  const length = Math.max(left.length, right.length);
+  if (length === 0) return 0;
+  let mismatches = 0;
+  for (let index = 0; index < length; index += 1) {
+    if (left[index] !== right[index]) mismatches += 1;
+  }
+  return mismatches / length;
 }
