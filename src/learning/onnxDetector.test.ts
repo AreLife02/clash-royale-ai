@@ -27,7 +27,7 @@ describe('YOLOv8 ONNX adapter', () => {
   it('reverses letterbox padding and clips boxes to the source frame', () => {
     const result = decodeYoloV8({ dims: [1, 6, 1], data: new Float32Array([50, 70, 40, 40, 0.9, 0.1]) }, classes, { ...transform, scale: 2, offsetX: 0, offsetY: 20, width: 50, height: 50 }, 0.35);
     expect(result).toHaveLength(1);
-    expect(result[0].box).toEqual({ x: 0.3, y: 0.4, width: 0.4, height: 0.4 });
+    expect(result[0].box).toEqual({ x: 0.3, y: 0.3, width: 0.4, height: 0.4 });
   });
 
   it('rejects unsupported output tensor shapes', () => {
