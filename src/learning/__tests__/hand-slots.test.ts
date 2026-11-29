@@ -61,7 +61,11 @@ describe('four-slot hand tracking', () => {
   it('clips an off-screen hand crop before splitting so all four slots remain distinct', () => {
     const slots = splitHandRegionIntoSlots({ x: 0.7, y: 0.72, width: 0.6, height: 0.22 });
     expect(slots).toHaveLength(4);
-    expect(slots.map(slot => slot.region.x)).toEqual(expect.arrayContaining([0.7, expect.closeTo(0.775, 10), 0.85, 0.925]));
+    const positions = slots.map(slot => slot.region.x);
+    expect(positions[0]).toBeCloseTo(0.7, 10);
+    expect(positions[1]).toBeCloseTo(0.775, 10);
+    expect(positions[2]).toBeCloseTo(0.85, 10);
+    expect(positions[3]).toBeCloseTo(0.925, 10);
     expect(slots.every(slot => slot.region.x >= 0 && slot.region.x + slot.region.width <= 1)).toBe(true);
     expect(new Set(slots.map(slot => JSON.stringify(slot.region))).size).toBe(4);
   });
