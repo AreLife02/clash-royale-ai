@@ -38,9 +38,15 @@ def _positive_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value > 0
 
 
-def _split_groups(images: list[dict], val_ratio: float, seed: int, group_field: str) -> tuple[set[int], str, int]:
+def _split_groups(images: list[dict], val_ratio: float, seed: int, group_field: str, allow_image_level_split: bool = False) -> tuple[set[int], str, int]:
     groups: dict[str, list[int]] = defaultdict(list)
     has_group_metadata = any(image.get(group_field) not in (None, "") for image in images)
+    if not has_group_metadata and not allow_image_level_split:
+        raise ValueError(
+            f"No '{group_field}' match metadata found. Refusing an image-level split because frames "
+            "from the same match could leak into train and validation. Add match IDs or explicitly "
+            "use --allow-image-level-split for a clearly marked prototype."
+        )
     for image in images:
         raw_group = image.get(group_field) if has_group_metadata else image["id"]
         if raw_group in (None, ""):
@@ -75,6 +81,7 @@ def convert(
     val_ratio: float,
     seed: int,
     group_field: str = "video_id",
+    allow_image_level_split: bool = False,
 ) -> dict:
     data = json.loads(coco_path.read_text(encoding="utf-8"))
     raw_categories = data.get("categories", [])
@@ -135,7 +142,9 @@ def convert(
         raise ValueError("No annotations found. Draw and export at least one object box.")
     names = sorted(classes)
     class_ids = {name: index for index, name in enumerate(names)}
-    val_ids, split_strategy, group_count = _split_groups(images, val_ratio, seed, group_field)
+    val_ids, split_strategy, group_count = _split_groups(
+        images, val_ratio, seed, group_field, allow_image_level_split
+    )
 
     for split in ("train", "val"):
         (output_dir / "images" / split).mkdir(parents=True, exist_ok=True)
@@ -209,10 +218,13 @@ def main() -> None:
     parser.add_argument("--val-ratio", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--group-field", default="video_id", help="COCO image field used to keep each source video in one split")
+    parser.add_argument("--allow-image-level-split", action="store_true",
+                        help="Unsafe prototype-only override when match IDs are unavailable")
     args = parser.parse_args()
     if not 0.05 <= args.val_ratio <= 0.5:
         parser.error("--val-ratio must be between 0.05 and 0.5")
-    result = convert(args.coco, args.images, args.output, args.val_ratio, args.seed, args.group_field)
+    result = convert(args.coco, args.images, args.output, args.val_ratio, args.seed,
+                     args.group_field, args.allow_image_level_split)
     print(json.dumps(result, indent=2))
 
 
