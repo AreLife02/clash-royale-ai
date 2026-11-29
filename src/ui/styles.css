@@ -114,3 +114,35 @@ footer { margin-top: 20px; color: #65748b; font-size: 10px; text-align: center; 
 .frame-timestamp { height: 55px; }
 .timestamp-only { width: 110px; height: 66px; flex: 0 0 110px; }
 @media (max-width: 620px) { .youtube-input-row { grid-template-columns: 1fr; } }
+
+/* Manual computer-vision annotation */
+.vision-annotator { display: grid; gap: 10px; margin-top: 14px; padding: 12px; background: #111722; border: 1px solid #354258; border-radius: 11px; }
+.vision-annotator-heading, .vision-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vision-annotator-heading > div { display: grid; gap: 3px; }
+.vision-annotator-heading strong { color: #e4ecf8; font-size: 12px; }
+.vision-annotator-heading small, .vision-annotator-heading > span, .vision-footer small { color: #8796ad; font-size: 10px; }
+.vision-stage { position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: #05070b; cursor: crosshair; touch-action: none; user-select: none; }
+.vision-stage > img { display: block; width: 100%; height: auto; pointer-events: none; }
+.vision-box { position: absolute; border: 2px solid #75a4ff; background: #75a4ff22; pointer-events: none; }
+.vision-box span { position: absolute; left: -2px; top: -19px; max-width: 220px; overflow: hidden; padding: 3px 5px; color: #fff; background: #294775; border-radius: 4px 4px 0 0; font-size: 9px; white-space: nowrap; text-overflow: ellipsis; }
+.vision-box.kind-card { border-color: #e5bd69; background: #e5bd6922; }
+.vision-box.kind-card span { background: #765a24; }
+.vision-box.kind-unit { border-color: #72d6a5; background: #72d6a522; }
+.vision-box.kind-unit span { background: #235b45; }
+.vision-box.kind-tower { border-color: #d98bff; background: #d98bff22; }
+.vision-box.kind-tower span { background: #633d79; }
+.vision-box.kind-elixir { border-color: #ff8fa3; background: #ff8fa322; }
+.vision-box.kind-elixir span { background: #783e4c; }
+.vision-box.preview { border-style: dashed; border-color: #fff; background: #fff2; }
+.vision-tools { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.vision-tools label { display: grid; gap: 5px; margin: 0; color: #aab6c9; font-size: 10px; }
+.vision-tools input, .vision-tools select { width: 100%; min-width: 0; padding: 8px; color: #e8edf7; background: #0c121c; border: 1px solid #354258; border-radius: 7px; }
+.vision-annotation-list { display: grid; gap: 6px; max-height: 150px; overflow: auto; }
+.vision-annotation-list > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px; background: #172235; border-radius: 7px; }
+.vision-annotation-list span { display: grid; gap: 2px; min-width: 0; }
+.vision-annotation-list b { color: #e4ecf8; font-size: 10px; }
+.vision-annotation-list small { color: #8796ad; font-size: 9px; }
+.vision-annotation-list button, .vision-footer button { padding: 7px 10px; color: #dce7f8; background: #1a2638; border: 1px solid #35465f; border-radius: 7px; cursor: pointer; font-size: 10px; }
+.vision-footer button:disabled { opacity: .4; cursor: not-allowed; }
+.vision-annotator-empty { margin-top: 12px; padding: 12px; color: #d7bd80; background: #2a2519; border: 1px solid #66552b; border-radius: 8px; font-size: 10px; line-height: 1.5; }
+@media (max-width: 620px) { .vision-tools { grid-template-columns: 1fr; } .vision-annotator-heading, .vision-footer { align-items: flex-start; flex-direction: column; } }
