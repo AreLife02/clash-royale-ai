@@ -31,7 +31,7 @@ python vision-training/restore_match_metadata.py --annotated .\\annotator-export
 python vision-training/dataset_report.py --coco .\\replay-collection\\annotations-labeled.json --images .\\replay-collection\\frames --output .\\dataset-quality-report.json
 ```
 
-A per-match `contact-sheet.jpg` is also created to quickly review extracted frames before spending time labeling them. The collector reports how many near-duplicate frames it skipped; always visually review contact sheets for missed gameplay moments and unusual video layouts.
+Paginated per-match contact sheets are written under `replay-collection/contact-sheets/<video_id>/` (20 thumbnails per sheet), outside the training image folders, so they cannot accidentally be imported as training images. The collector reports how many near-duplicate frames it skipped; always visually review contact sheets for missed gameplay moments and unusual video layouts.
 
 ## Dataset quality report
 
