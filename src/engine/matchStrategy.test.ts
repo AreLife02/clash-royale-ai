@@ -7,7 +7,7 @@ const observation: MatchObservation = {
   id: 'frame-1', observedAt: '2026-11-30T00:00:00.000Z', timestampSeconds: 30,
   source: 'manual', confidence: 1, ownElixir: 7, opponentElixir: 4,
   ownHand: ['musketeer', 'fireball', 'knight', 'giant'],
-  opponentPlayedCards: ['hog-rider', 'fireball', 'ice-spirit', 'cannon', 'hog-rider'],
+  opponentPlayedCards: ['hog-rider', 'fireball', 'ice-spirit', 'cannon', 'log', 'hog-rider'],
   opponentKnownCards: ['hog-rider', 'fireball', 'ice-spirit', 'cannon'],
   units: [{ id: 'enemy-hog', cardKey: 'hog-rider', side: 'opponent', x: 40, y: 60, observedAtSeconds: 30, confidence: 0.95 }]
 };
@@ -17,8 +17,8 @@ describe('snapshot strategy integration', () => {
     const result = analyzeMatchSnapshot(buildMatchSnapshot([observation]));
     expect(result.ready).toBe(true);
     expect(result.elixirAdvantage).toBe(3);
-    expect(result.opponentCycle.totalPlays).toBe(5);
-    expect(result.opponentCycle.queue).toEqual(['fireball', 'ice-spirit', 'cannon', 'hog-rider']);
+    expect(result.opponentCycle.totalPlays).toBe(6);
+    expect(result.opponentCycle.queue).toEqual(['ice-spirit', 'cannon', 'log', 'hog-rider']);
     expect(result.activeThreats).toEqual(['hog-rider']);
     expect(result.recommendations.length).toBeGreaterThan(0);
   });
