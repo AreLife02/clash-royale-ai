@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import { cards } from '../data/catalog';
+import { replaySources } from '../learning/sources';
+import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
+import type { ReplayEvent } from '../learning/types';
 import {
   DEFAULT_CARD_CROP, extractCardFeature, rankCardMatches,
   type CardVisualSample, type CropRegion
@@ -7,7 +10,9 @@ import {
 
 type Frame = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
 type Prediction = { fileName: string; timestampMs: number; matches: ReturnType<typeof rankCardMatches>; error?: string };
+type ReviewDecision = { frameKey: string; timestampMs: number; decision: 'not-card' | 'verified'; cardKey?: string; updatedAt: string };
 const STORAGE_KEY = 'clash-royale-ai.card-vision-samples.v1';
+const REVIEW_STORAGE_KEY = 'clash-royale-ai.card-vision-reviews.v1';
 
 function loadSamples(): CardVisualSample[] {
   try {
@@ -21,23 +26,52 @@ function loadSamples(): CardVisualSample[] {
     );
   } catch { return []; }
 }
+function loadReviewDecisions(): ReviewDecision[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(REVIEW_STORAGE_KEY) ?? '[]');
+    return Array.isArray(value) ? value.filter(item => item && typeof item.frameKey === 'string' &&
+      (item.decision === 'not-card' || item.decision === 'verified')) : [];
+  } catch { return []; }
+}
 function percent(value: number): string { return `${value}%`; }
+function timestampLabel(timestampMs: number): string {
+  const seconds = Math.floor(timestampMs / 1000);
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+}
 
-export default function CardVisionLab({ frames, selectedFrame }: { frames: Frame[]; selectedFrame: Frame | null }) {
+export default function CardVisionLab({
+  frames, selectedFrame, existingEvents, onVerifiedEvent
+}: {
+  frames: Frame[];
+  selectedFrame: Frame | null;
+  existingEvents: ReplayEvent[];
+  onVerifiedEvent: (event: ReplayEvent) => void;
+}) {
   const [samples, setSamples] = useState<CardVisualSample[]>(loadSamples);
   const [cardKey, setCardKey] = useState(cards.find(card => !card.special)?.key ?? 'knight');
   const [region, setRegion] = useState<CropRegion>(DEFAULT_CARD_CROP);
   const [predictions, setPredictions] = useState<Prediction[]>([]);
+  const [selectedCards, setSelectedCards] = useState<Record<string, string>>({});
+  const [decisions, setDecisions] = useState<ReviewDecision[]>(loadReviewDecisions);
+  const [sourceId, setSourceId] = useState(replaySources[0]?.id ?? '');
+  const [matchId, setMatchId] = useState('match-1');
+  const [player, setPlayer] = useState<'blue' | 'red'>('blue');
+  const [elixirBefore, setElixirBefore] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const availableCards = useMemo(() => cards.filter(card => !card.special), []);
+  const reviewedFrameKeys = useMemo(() => new Set(decisions.map(item => item.frameKey)), [decisions]);
 
   function updateRegion(field: keyof CropRegion, value: string) {
     const numeric = Number(value);
     if (!Number.isFinite(numeric)) return;
     setRegion(current => ({ ...current, [field]: Math.max(0, Math.min(1, numeric / 100)) }));
   }
-
+  function saveDecision(decision: ReviewDecision) {
+    const next = [...decisions.filter(item => item.frameKey !== decision.frameKey), decision];
+    setDecisions(next);
+    localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(next));
+  }
   async function saveLabelledSample() {
     if (!selectedFrame?.dataUrl) { setMessage('Önce galeriden bir kare seç.'); return; }
     setBusy(true);
@@ -56,7 +90,6 @@ export default function CardVisionLab({ frames, selectedFrame }: { frames: Frame
       setMessage(`Örnek kaydedilemedi: ${String(error)}`);
     } finally { setBusy(false); }
   }
-
   async function analyzeFrames() {
     const usable = frames.filter(frame => frame.dataUrl);
     if (!samples.length) { setMessage('Önce en az bir kart için etiketli örnek eklemelisin.'); return; }
@@ -75,26 +108,47 @@ export default function CardVisionLab({ frames, selectedFrame }: { frames: Frame
         }
       }
       setPredictions(results);
-      setMessage(`${results.length} kare analiz edildi. Sonuçlar örnek görüntülerle benzerlik sırasına göre listelendi.`);
+      setMessage(`${results.length} kare analiz edildi. Hiçbir öneri insan onayı olmadan eğitim verisine aktarılmaz.`);
     } catch (error) {
       setMessage(`Analiz başarısız: ${String(error)}`);
     } finally { setBusy(false); }
   }
-
   function deleteSample(id: string) {
     const next = samples.filter(sample => sample.id !== id);
     setSamples(next);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setMessage('Etiketli örnek silindi.');
   }
+  function rejectAsNotCard(prediction: Prediction) {
+    saveDecision({ frameKey: prediction.fileName, timestampMs: prediction.timestampMs, decision: 'not-card', updatedAt: new Date().toISOString() });
+    setMessage(`${timestampLabel(prediction.timestampMs)} karesi kart olayı olarak reddedildi; replay ve eğitim verisine eklenmedi.`);
+  }
+  function confirmCard(prediction: Prediction) {
+    try {
+      const event = createVerifiedCardPlayEvent({
+        sourceId, matchId, timestampMs: prediction.timestampMs, player,
+        cardKey: selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey ?? availableCards[0]?.key ?? '',
+        elixirBefore: Number(elixirBefore)
+      });
+      if (hasDuplicateReplayEvent(existingEvents, event)) {
+        setMessage('Bu video zamanı, maç, oyuncu ve kart için aynı olay zaten kayıtlı.');
+        return;
+      }
+      onVerifiedEvent(event);
+      saveDecision({ frameKey: prediction.fileName, timestampMs: prediction.timestampMs, decision: 'verified', cardKey: event.cardKey, updatedAt: new Date().toISOString() });
+      setMessage(`${timestampLabel(prediction.timestampMs)} zamanındaki ${cards.find(card => card.key === event.cardKey)?.name ?? event.cardKey} olayı insan tarafından doğrulandı ve replay kayıtlarına eklendi.`);
+    } catch (error) {
+      setMessage(String(error));
+    }
+  }
 
   return (
     <div className="card-vision-lab">
       <div className="section-title">
-        <div><h3>Kart görüntüsü tanıma · Deneysel</h3><p>Etiketlediğin kart kırpıntılarını referans alarak benzer kareleri bulur</p></div>
+        <div><h3>Kart görüntüsü eşleştirme · Deneysel</h3><p>Etiketlediğin kart kırpıntılarını referans alarak benzer kareleri bulur</p></div>
         <span className="pill">{samples.length} örnek</span>
       </div>
-      <p className="vision-disclaimer">Bu sürüm önceden eğitilmiş bir yapay zekâ değildir. İlk olarak senin etiketlediğin görüntü örnekleriyle RGB benzerliği hesaplar; skor olasılık değildir. Aynı ekran düzeni ve aynı kırpma alanı kullanılmalıdır.</p>
+      <p className="vision-disclaimer">Bu sürüm eğitilmiş bir kart tanıyıcı değildir. RGB benzerliği hesaplar; skor olasılık değildir. Eşleşme, kartın gerçekten oynandığını kanıtlamaz. Her kareyi insan incelemelidir.</p>
       <div className="vision-controls">
         <label>Kart etiketi
           <select value={cardKey} onChange={event => setCardKey(event.target.value)}>
@@ -122,24 +176,54 @@ export default function CardVisionLab({ frames, selectedFrame }: { frames: Frame
             <span key={card.key}>{card.name}: {samples.filter(sample => sample.cardKey === card.key).length}</span>
           ))}</div>
           <button type="button" className="vision-clear" onClick={() => { setSamples([]); localStorage.removeItem(STORAGE_KEY); setPredictions([]); setMessage('Tüm görsel örnekler silindi.'); }}>Örnekleri temizle</button>
+          <div className="vision-sample-list">{samples.map(sample => (
+            <div key={sample.id}><span>{cards.find(card => card.key === sample.cardKey)?.name ?? sample.cardKey} · {timestampLabel(sample.timestampMs)}</span><button type="button" onClick={() => deleteSample(sample.id)}>Sil</button></div>
+          ))}</div>
         </div>
       )}
       {predictions.length > 0 && (
-        <div className="vision-results">
-          <strong>Görüntü eşleşmeleri</strong>
-          {predictions.map(prediction => (
-            <article key={prediction.fileName}>
-              <span>{prediction.fileName} · {Math.floor(prediction.timestampMs / 60000)}:{String(Math.floor(prediction.timestampMs / 1000) % 60).padStart(2, '0')}</span>
-              {prediction.error ? <p>{prediction.error}</p> : prediction.matches.length ? (
-                <ol>{prediction.matches.map(match => (
-                  <li key={match.cardKey}>
-                    <b>{cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey}</b>
-                    <span>{percent(match.similarity)} benzerlik</span>
-                  </li>
-                ))}</ol>
-              ) : <p>Uygun eşleşme bulunamadı.</p>}
-            </article>
-          ))}
+        <div className="vision-review">
+          <strong>İnsan incelemesi ve olay kaydı</strong>
+          <p>Yalnızca eşleşen kartı gerçekten oynanmış olarak doğruladığında olaya ekle. Yanlış kartı listeden düzeltebilir veya kareyi kart değil diye reddedebilirsin.</p>
+          <div className="review-context">
+            <label>Kaynak video
+              <select value={sourceId} onChange={event => setSourceId(event.target.value)}>
+                {replaySources.map(source => <option key={source.id} value={source.id}>{source.title}</option>)}
+              </select>
+            </label>
+            <label>Maç kimliği<input value={matchId} onChange={event => setMatchId(event.target.value)} placeholder="match-1" /></label>
+            <label>Oyuncu
+              <select value={player} onChange={event => setPlayer(event.target.value as 'blue' | 'red')}>
+                <option value="blue">Mavi</option><option value="red">Kırmızı</option>
+              </select>
+            </label>
+            <label>Oynama öncesi iksir
+              <input type="number" min="0" max="10" step="0.5" value={elixirBefore} onChange={event => setElixirBefore(event.target.value)} placeholder="0–10" />
+            </label>
+          </div>
+          {predictions.map(prediction => {
+            const decision = decisions.find(item => item.frameKey === prediction.fileName);
+            const selectedCard = selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey ?? availableCards[0]?.key ?? '';
+            return (
+              <article className="vision-review-item" key={prediction.fileName}>
+                <div><b>{prediction.fileName}</b><span>{timestampLabel(prediction.timestampMs)} · {prediction.error ? 'Görüntü hatası' : prediction.matches.length ? prediction.matches.map(item => `${cards.find(card => card.key === item.cardKey)?.name ?? item.cardKey} (${percent(item.similarity)})`).join(' / ') : 'Öneri yok'}</span></div>
+                {decision ? <p className="review-status">{decision.decision === 'verified' ? `Doğrulandı: ${cards.find(card => card.key === decision.cardKey)?.name ?? decision.cardKey}` : 'Kart değil olarak reddedildi'}</p> : (
+                  <>
+                    <label>Doğru kartı seç / öneriyi düzelt
+                      <select value={selectedCard} onChange={event => setSelectedCards(current => ({ ...current, [prediction.fileName]: event.target.value }))}>
+                        {availableCards.map(card => <option key={card.key} value={card.key}>{card.name}</option>)}
+                      </select>
+                    </label>
+                    <div className="vision-actions">
+                      <button type="button" onClick={() => confirmCard(prediction)} disabled={!sourceId || !matchId.trim() || elixirBefore === '' || !Number.isFinite(Number(elixirBefore)) || Number(elixirBefore) < 0 || Number(elixirBefore) > 10}>Kartı doğrula ve olaya ekle</button>
+                      <button type="button" className="vision-clear" onClick={() => rejectAsNotCard(prediction)}>Kart değil, reddet</button>
+                    </div>
+                  </>
+                )}
+              </article>
+            );
+          })}
+          <p className="vision-review-footnote">Doğrulanan kayıtlar zaman damgası ve kart bilgisiyle insan onaylı replay olaylarına aktarılır. Reddedilen kareler ve onaylanmamış öneriler öğrenme metriklerine girmez.</p>
         </div>
       )}
     </div>
