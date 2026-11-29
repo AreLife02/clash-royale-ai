@@ -4,8 +4,10 @@ import { emptyDataset, loadDataset, parseDataset, saveDataset } from '../learnin
 import { predictFromExamples } from '../learning/imitation';
 import { visionCapability } from '../learning/vision';
 import type { MatchPhase, ReplayDataset, ReplayExample, ReplayObservation } from '../learning/types';
+import YouTubeReplayPlayer from './YouTubeReplayPlayer';
+import { extractYouTubeVideoId } from './youtube';
 
-type CapturedFrame = { id: string; seconds: number; imageUrl: string };
+type CapturedFrame = { id: string; seconds: number; imageUrl?: string };
 
 const phaseLabels: Record<MatchPhase, string> = {
   single: 'Normal iksir', double: 'Çift iksir', triple: 'Üçlü iksir', overtime: 'Uzatma'
@@ -15,6 +17,9 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
   const videoRef = useRef<HTMLVideoElement>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const [videoUrl, setVideoUrl] = useState('');
+  const [youtubeInput, setYoutubeInput] = useState('');
+  const [youtubeVideoId, setYoutubeVideoId] = useState('');
+  const [youtubeCurrentTime, setYoutubeCurrentTime] = useState(0);
   const [videoName, setVideoName] = useState('');
   const [duration, setDuration] = useState(0);
   const [frames, setFrames] = useState<CapturedFrame[]>([]);
@@ -54,6 +59,9 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
 
   function loadVideo(file?: File) {
     if (!file) return;
+    setYoutubeVideoId('');
+    setYoutubeCurrentTime(0);
+    setDuration(0);
     setFrames([]);
     setSelectedFrame('');
     setVideoName(file.name);
@@ -61,6 +69,33 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     objectUrlsRef.current.push(nextUrl);
     setVideoUrl(nextUrl);
     setMessage('Video yüklendi. İstediğin anlarda kare yakalayabilirsin.');
+  }
+
+  function loadYouTubeVideo() {
+    const videoId = extractYouTubeVideoId(youtubeInput);
+    if (!videoId) {
+      setMessage('Geçerli bir YouTube video bağlantısı gir.');
+      return;
+    }
+    setVideoUrl('');
+    setFrames([]);
+    setSelectedFrame('');
+    setYoutubeVideoId(videoId);
+    setYoutubeCurrentTime(0);
+    setDuration(0);
+    setVideoName(`YouTube · ${videoId}`);
+    setMessage('YouTube videosu yüklendi. Karar anına geldiğinde saniyeyi işaretleyebilirsin.');
+  }
+
+  function markYouTubeMoment() {
+    if (!youtubeVideoId) return;
+    const marker: CapturedFrame = {
+      id: `youtube-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      seconds: youtubeCurrentTime
+    };
+    setFrames(current => [...current, marker]);
+    setSelectedFrame(marker.id);
+    setMessage(`YouTube zaman işareti ${formatTime(marker.seconds)} kaydedildi. Kart ve konum bilgilerini videoyu izleyerek doğrula.`);
   }
 
   function captureFrame() {
@@ -140,17 +175,30 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
       <div className="replay-grid">
         <article className="replay-panel">
           <h3>1. Maç videosu</h3>
-          <label className="file-picker">Video seç<input type="file" accept="video/*" onChange={event => loadVideo(event.target.files?.[0])} /></label>
-          {videoUrl ? <>
+          <div className="youtube-source">
+            <label htmlFor="youtube-video-url">YouTube video bağlantısı</label>
+            <div className="youtube-input-row">
+              <input id="youtube-video-url" type="url" value={youtubeInput} onChange={event => setYoutubeInput(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." />
+              <button onClick={loadYouTubeVideo} disabled={!youtubeInput.trim()}>YouTube videosunu aç</button>
+            </div>
+          </div>
+          {youtubeVideoId ? <>
+            <YouTubeReplayPlayer videoId={youtubeVideoId}
+              onTimeUpdate={(currentTime, videoDuration) => { setYoutubeCurrentTime(currentTime); setDuration(videoDuration); }}
+              onError={setMessage} />
+            <div className="video-actions"><span>YouTube · {formatTime(youtubeCurrentTime)} / {formatTime(duration)}</span><button onClick={markYouTubeMoment}>Bu saniyeyi işaretle</button></div>
+            <p className="muted tiny">YouTube'un güvenlik kısıtlaması nedeniyle görüntü karesi otomatik kopyalanmaz; zaman damgası kaydedilir, kart ve konum elle doğrulanır.</p>
+          </> : videoUrl ? <>
             <video ref={videoRef} src={videoUrl} controls onLoadedMetadata={event => setDuration(event.currentTarget.duration)} />
             <div className="video-actions"><span>{videoName} · {formatTime(duration)}</span><button onClick={captureFrame}>Bu kareyi yakala</button></div>
-          </> : <div className="video-empty">MP4, WebM veya tarayıcının desteklediği bir video seç.</div>}
+          </> : <div className="video-empty">YouTube bağlantısı gir veya bilgisayarından yerel maç videosu seç.</div>}
+          <label className="file-picker">Yerel video seç<input type="file" accept="video/*" onChange={event => loadVideo(event.target.files?.[0])} /></label>
           {frames.length > 0 && <div className="frame-strip">{frames.map(frame =>
             <button key={frame.id} className={selectedFrame === frame.id ? 'frame-thumb active' : 'frame-thumb'} onClick={() => setSelectedFrame(frame.id)}>
-              <img src={frame.imageUrl} alt={`Kare ${formatTime(frame.seconds)}`} /><small>{formatTime(frame.seconds)}</small>
+              {frame.imageUrl ? <img src={frame.imageUrl} alt={`Kare ${formatTime(frame.seconds)}`} /> : <span className="frame-timestamp">YouTube</span>}<small>{formatTime(frame.seconds)}</small>
             </button>
           )}</div>}
-          {activeFrame && <div className="selected-frame"><img src={activeFrame.imageUrl} alt="Seçili maç karesi" /><span>Etiketlenecek an: {formatTime(activeFrame.seconds)}</span></div>}
+          {activeFrame && <div className="selected-frame">{activeFrame.imageUrl ? <img src={activeFrame.imageUrl} alt="Seçili maç karesi" /> : <div className="timestamp-only">YouTube zaman işareti</div>}<span>Etiketlenecek an: {formatTime(activeFrame.seconds)}</span></div>}
         </article>
 
         <article className="replay-panel">
