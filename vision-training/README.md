@@ -23,6 +23,16 @@ YouTube's embedded player cannot expose video pixels to the desktop app because 
 
 Annotate the extracted images in a COCO-compatible annotation tool. Keep each image's `video_id` unchanged when exporting. The collector does not invent boxes or class labels.
 
+
+After annotating in an external COCO-compatible tool, restore the collector's match IDs and timestamps before auditing. The collector embeds a unique video prefix in each frame filename so flattened exports can still be matched:
+
+```powershell
+python vision-training/restore_match_metadata.py --annotated .\\annotator-export\\instances_default.json --template .\\replay-collection\\annotations.json --output .\\replay-collection\\annotations-labeled.json
+python vision-training/dataset_report.py --coco .\\replay-collection\\annotations-labeled.json --images .\\replay-collection\\frames --output .\\dataset-quality-report.json
+```
+
+A per-match `contact-sheet.jpg` is also created to quickly review extracted frames before spending time labeling them. The collector reports how many near-duplicate frames it skipped; always visually review contact sheets for missed gameplay moments and unusual video layouts.
+
 ## Dataset quality report
 
 Before conversion, inspect coverage and integrity:
