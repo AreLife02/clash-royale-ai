@@ -14,11 +14,16 @@ const archetypeLabel: Record<string, string> = {
   golem: 'Golem', 'lava-loon': 'LavaLoon', 'miner-control': 'Miner Control',
   graveyard: 'Graveyard', 'royal-giant': 'Royal Giant', general: 'Genel'
 };
+const FRAMES_PER_PAGE = 12;
 function duration(seconds?: number): string {
   if (!seconds) return 'Süre doğrulanmadı';
   return seconds >= 3600
     ? `${Math.floor(seconds / 3600)} sa ${Math.floor((seconds % 3600) / 60)} dk`
     : `${Math.floor(seconds / 60)} dk`;
+}
+function timestampLabel(timestampMs: number): string {
+  const totalSeconds = Math.floor(timestampMs / 1000);
+  return `${String(Math.floor(totalSeconds / 60)).padStart(2, '0')}:${String(totalSeconds % 60).padStart(2, '0')}`;
 }
 const STORAGE_KEY = 'clash-royale-ai.replay-events.v1';
 function loadSavedEvents(): ReplayEvent[] {
@@ -31,6 +36,8 @@ function loadSavedEvents(): ReplayEvent[] {
     return [];
   }
 }
+type FrameImage = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
+
 export default function ReplayLab() {
   const [eventJson, setEventJson] = useState('[]');
   const [events, setEvents] = useState<ReplayEvent[]>(loadSavedEvents);
@@ -38,14 +45,43 @@ export default function ReplayLab() {
   const [feedbackIsError, setFeedbackIsError] = useState(false);
   const [frameFeedback, setFrameFeedback] = useState('');
   const [extractingFrames, setExtractingFrames] = useState(false);
+  const [frameSession, setFrameSession] = useState('');
+  const [frameCount, setFrameCount] = useState(0);
+  const [framePage, setFramePage] = useState(0);
+  const [frameImages, setFrameImages] = useState<FrameImage[]>([]);
+  const [selectedFrame, setSelectedFrame] = useState<FrameImage | null>(null);
   const coverage = useMemo(() => summarizeLearningCoverage(replaySources, events), [events]);
   const professional = replaySources.filter(source => source.kind === 'professional-match').length;
   const deckFocused = replaySources.filter(source => source.kind === 'deck-gameplay').length;
   const reviewedPlays = countReviewedCardPlays(events);
+  const pageCount = Math.ceil(frameCount / FRAMES_PER_PAGE);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
   }, [events]);
+
+  useEffect(() => {
+    if (!frameSession || !window.crReplay) return;
+    let cancelled = false;
+    const start = framePage * FRAMES_PER_PAGE;
+    const frames = Array.from({ length: Math.min(FRAMES_PER_PAGE, frameCount - start) }, (_, index) => {
+      const frameIndex = start + index;
+      return {
+        fileName: `frame-${String(frameIndex + 1).padStart(6, '0')}.jpg`,
+        timestampMs: frameIndex * 10000
+      };
+    });
+    setFrameImages(frames);
+    Promise.all(frames.map(async frame => {
+      const result = await window.crReplay!.getFrame(frameSession, frame.fileName);
+      return { ...frame, ...result };
+    })).then(loaded => {
+      if (!cancelled) setFrameImages(loaded);
+    }).catch(error => {
+      if (!cancelled) setFrameFeedback(`Kareler yüklenemedi: ${String(error).slice(0, 160)}`);
+    });
+    return () => { cancelled = true; };
+  }, [frameSession, framePage, frameCount]);
 
   async function selectVideoAndExtractFrames() {
     if (!window.crReplay) { setFrameFeedback('Bu işlem yalnızca masaüstü uygulamasında kullanılabilir.'); return; }
@@ -55,7 +91,13 @@ export default function ReplayLab() {
       const result = await window.crReplay.selectAndExtractFrames();
       if (result.cancelled) setFrameFeedback('Video seçimi iptal edildi.');
       else if (result.error) setFrameFeedback(result.error);
-      else setFrameFeedback(`${result.frameCount} kare çıkarıldı. Kayıt yeri: ${result.outputDirectory} · Zaman damgası listesi: ${result.manifestPath}`);
+      else if (result.sessionId && result.frameCount) {
+        setFrameSession(result.sessionId);
+        setFrameCount(result.frameCount);
+        setFramePage(0);
+        setSelectedFrame(null);
+        setFrameFeedback(`${result.frameCount} kare çıkarıldı. Kareler aşağıda görüntüleniyor. Manifest: ${result.manifestPath}`);
+      }
     } catch (error) {
       setFrameFeedback(`Kare çıkarımı başarısız: ${String(error).slice(0, 180)}`);
     } finally {
@@ -108,6 +150,33 @@ export default function ReplayLab() {
         <button type="button" onClick={selectVideoAndExtractFrames} disabled={extractingFrames}>{extractingFrames ? 'Kareler çıkarılıyor...' : 'Video seç ve kareleri çıkar'}</button>
         {frameFeedback && <p className="frame-feedback">{frameFeedback}</p>}
       </div>
+      {frameCount > 0 && (
+        <div className="frame-gallery">
+          <div className="section-title">
+            <div><h3>Çıkarılan maç kareleri</h3><p>{frameCount} kare · Her kare videodaki zamanıyla eşleşir</p></div>
+            <span className="pill">{framePage + 1}/{pageCount} sayfa</span>
+          </div>
+          <div className="frame-grid">
+            {frameImages.map(frame => (
+              <button type="button" className={selectedFrame?.fileName === frame.fileName ? 'frame-card selected' : 'frame-card'} key={frame.fileName} onClick={() => setSelectedFrame(frame)}>
+                {frame.dataUrl ? <img src={frame.dataUrl} alt={`Maç karesi ${timestampLabel(frame.timestampMs)}`} loading="lazy" /> : <span className="frame-placeholder">{frame.error || 'Kare yükleniyor...'}</span>}
+                <span>{timestampLabel(frame.timestampMs)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="frame-pagination">
+            <button type="button" onClick={() => setFramePage(page => Math.max(0, page - 1))} disabled={framePage === 0}>Önceki</button>
+            <span>{framePage * FRAMES_PER_PAGE + 1}–{Math.min((framePage + 1) * FRAMES_PER_PAGE, frameCount)} / {frameCount}</span>
+            <button type="button" onClick={() => setFramePage(page => Math.min(pageCount - 1, page + 1))} disabled={framePage >= pageCount - 1}>Sonraki</button>
+          </div>
+          {selectedFrame && (
+            <div className="frame-detail">
+              <div><strong>Seçilen kare</strong><span>Video zamanı: {timestampLabel(selectedFrame.timestampMs)}</span></div>
+              {selectedFrame.dataUrl && <img src={selectedFrame.dataUrl} alt="Seçilen maç karesi" />}
+            </div>
+          )}
+        </div>
+      )}
       <div className="replay-import">
         <h3>Maç olaylarını içe aktar</h3>
         <p>İnsan tarafından kontrol edilmiş olay JSON dizisini yapıştır. Zaman damgası videonun başlangıcından itibaren milisaniye olmalı.</p>
