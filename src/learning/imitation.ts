@@ -1,9 +1,12 @@
 import type { LearnedAction, ReplayExample, ReplayObservation } from './types';
 
+const MAX_MATCH_DISTANCE = 0.8;
+
 /**
  * Transparent nearest-neighbour imitation baseline.
  * This retrieves similar labelled decisions; it is not a neural network and
- * does not claim professional-level play.
+ * does not claim professional-level play. Distant examples are rejected
+ * instead of forcing an unrelated action into the recommendation.
  */
 export function predictFromExamples(
   observation: ReplayObservation,
@@ -16,6 +19,9 @@ export function predictFromExamples(
     example,
     distance: stateDistance(observation, example.observation)
   })).sort((a, b) => a.distance - b.distance).slice(0, Math.max(1, limit));
+
+  const nearestDistance = scored[0]?.distance ?? Number.POSITIVE_INFINITY;
+  if (nearestDistance > MAX_MATCH_DISTANCE) return null;
 
   const weights = new Map<string, { weight: number; x: number; y: number; count: number }>();
   for (const item of scored) {
@@ -32,7 +38,11 @@ export function predictFromExamples(
   const ranked = [...weights.entries()].sort((a, b) => b[1].weight - a[1].weight);
   const [cardKey, best] = ranked[0];
   const totalWeight = ranked.reduce((sum, item) => sum + item[1].weight, 0);
-  const confidence = totalWeight > 0 ? best.weight / totalWeight : 0;
+  const consensus = totalWeight > 0 ? best.weight / totalWeight : 0;
+  // This is a conservative heuristic score, not a calibrated win probability.
+  const support = Math.min(1, Math.sqrt(best.count / 3));
+  const similarity = Math.max(0, 1 - nearestDistance / MAX_MATCH_DISTANCE);
+  const confidence = consensus * support * (0.5 + 0.5 * similarity);
 
   return {
     cardKey,
@@ -40,7 +50,7 @@ export function predictFromExamples(
     y: Math.round(best.y / best.weight),
     confidence,
     neighbors: best.count,
-    explanation: `${scored.length} benzer etiketli karar karşılaştırıldı; en sık ağırlıklı eşleşen kart seçildi.`
+    explanation: `${scored.length} etiketli karar karşılaştırıldı; en yakın durum farkı ${nearestDistance.toFixed(2)}. Güven skoru benzerlik ve örnek desteğine göre düşürülür.`
   };
 }
 
