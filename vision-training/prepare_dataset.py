@@ -147,16 +147,9 @@ def convert(
         images, val_ratio, seed, group_field, allow_image_level_split
     )
 
-    for split in ("train", "val"):
-        for kind in ("images", "labels"):
-            target_dir = output_dir / kind / split
-            if target_dir.exists():
-                shutil.rmtree(target_dir)
-            target_dir.mkdir(parents=True, exist_ok=True)
-
-    copied = {"train": 0, "val": 0}
+    source_files: dict[int, Path] = {}
     content_splits: dict[str, tuple[str, str]] = {}
-    split_classes = {"train": Counter(), "val": Counter()}
+    image_splits: dict[int, str] = {}
     for image in images:
         image_id = image["id"]
         source = safe_image_path(images_dir, image["file_name"])
@@ -172,6 +165,22 @@ def convert(
                 "or group their source matches together before training."
             )
         content_splits[content_hash] = (split, image["file_name"])
+        source_files[image_id] = source
+        image_splits[image_id] = split
+
+    for split in ("train", "val"):
+        for kind in ("images", "labels"):
+            target_dir = output_dir / kind / split
+            if target_dir.exists():
+                shutil.rmtree(target_dir)
+            target_dir.mkdir(parents=True, exist_ok=True)
+
+    copied = {"train": 0, "val": 0}
+    split_classes = {"train": Counter(), "val": Counter()}
+    for image in images:
+        image_id = image["id"]
+        source = source_files[image_id]
+        split = image_splits[image_id]
         target_name = f"{image_id}_{source.name}"
         shutil.copy2(source, output_dir / "images" / split / target_name)
         label_lines = []
