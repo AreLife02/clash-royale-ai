@@ -29,12 +29,12 @@ python -m pip install -r vision-training/requirements.txt
 Then train a small starter detector:
 
 ```powershell
-python vision-training/train.py --data dataset-yolo/data.yaml --model yolo11n.pt --epochs 100 --imgsz 640 --batch 8 --device 0
+python vision-training/train.py --data dataset-yolo/data.yaml --model yolo11n.pt --epochs 100 --imgsz 640 --batch 8 --device 0 --workers 0 --seed 42
 ```
 
 Use `--device cpu` if no supported NVIDIA CUDA GPU is available. CPU training may be very slow. For a first experiment, reduce epochs/batch if memory is limited.
 
-The script exports the best checkpoint to ONNX after training. Keep the validation metrics and test on replay frames that were not used for training before treating predictions as reliable.
+The script refuses image-level fallback splits by default because adjacent frames can leak across train and validation. Only use `--allow-image-level-split` for a clearly marked prototype run when no per-match metadata exists. Training is deterministic for the selected seed, defaults to zero data-loader workers for Windows stability, exports the best checkpoint to ONNX, and writes `training-summary.json` with the run settings and available validation metrics. Test on replay matches that were not used for training before treating predictions as reliable.
 
 ## Current limitations
 
