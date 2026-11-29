@@ -348,7 +348,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
           <span>Sezgisel Top-1 doğruluğu <b>{evaluation.heuristicTop1Accuracy === null ? '—' : Math.round(evaluation.heuristicTop1Accuracy * 100) + '%'}</b></span>
           <span>Sezgisel Top-3 kapsaması <b>{evaluation.heuristicTop3Accuracy === null ? '—' : Math.round(evaluation.heuristicTop3Accuracy * 100) + '%'}</b></span>
           <span>Ortalama yerleşim hatası <b>{evaluation.meanPlacementError === null ? '—' : evaluation.meanPlacementError.toFixed(1) + ' puan'}</b></span>
-          <span>Bağımsız eğitim örneği olmayan / geçersiz <b>{evaluation.skippedWithoutOtherVideo}</b></span>
+          <span>Test dışı bırakılan karar <b>{evaluation.skippedExamples}</b></span>
         </div>
         <p className="muted tiny">Ölçümler kazanma oranı değildir. Gerçek oyun fiziği ve rakip tepkileri simüle edilmez.</p>
       </article>
