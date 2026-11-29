@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cards } from '../data/catalog';
 import { emptyDataset, loadDataset, mergeExamples, parseDataset, saveDataset } from '../learning/dataset';
 import { predictFromExamples } from '../learning/imitation';
+import { evaluateReplayDataset } from '../learning/evaluation';
+
 import { replayExamplesToMatchObservations } from '../learning/replayMatchAdapter';
 import { clearFrameAssets, deleteFrameAsset, loadFrameAsset, saveFrameAsset } from '../learning/frameStore';
 import { visionCapability } from '../learning/vision';
@@ -90,6 +92,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     ownHand: splitKeys(ownHandText)
   }), [ownElixir, opponentElixir, phase, opponentCardsText, opponentPlayedCardsText, ownHandText]);
   const learned = useMemo(() => predictFromExamples(observation, dataset.examples), [observation, dataset.examples]);
+  const evaluation = useMemo(() => evaluateReplayDataset(dataset.examples), [dataset.examples]);
   const selectedCard = cards.find(card => card.key === cardKey);
 
   // Keep different videos as separate match timelines; never merge their clocks.
@@ -334,8 +337,24 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
       />
       <ReplayStrategyPanel observations={replayObservations} examples={activeVideoExamples} />
 
+      <article className="replay-panel">
+        <h3>5. Farklı maçlarla çevrimdışı değerlendirme</h3>
+        <p className="muted">Her karar, yalnızca başka videolardan gelen örneklerle karşılaştırılır. Aynı videodaki komşu kareler eğitim tarafına sızdırılmaz.</p>
+        <div className="capability-list">
+          <span>Toplam etiketli karar <b>{evaluation.totalExamples{'}'}</b></span>
+          <span>Bağımsız test kararı <b>{evaluation.evaluatedExamples{'}'}</b></span>
+          <span>Öğrenilmiş model kapsaması <b>{Math.round(evaluation.learnedCoverage * 100)}%{'}</b></span>
+          <span>Öğrenilmiş Top-1 doğruluğu <b>{evaluation.learnedTop1Accuracy === null ? '—' : Math.round(evaluation.learnedTop1Accuracy * 100) + '%'}{'}</b></span>
+          <span>Sezgisel Top-1 doğruluğu <b>{evaluation.heuristicTop1Accuracy === null ? '—' : Math.round(evaluation.heuristicTop1Accuracy * 100) + '%'}{'}</b></span>
+          <span>Sezgisel Top-3 kapsaması <b>{evaluation.heuristicTop3Accuracy === null ? '—' : Math.round(evaluation.heuristicTop3Accuracy * 100) + '%'}{'}</b></span>
+          <span>Ortalama yerleşim hatası <b>{evaluation.meanPlacementError === null ? '—' : evaluation.meanPlacementError.toFixed(1) + ' puan'}{'}</b></span>
+          <span>Bağımsız eğitim örneği olmayan / geçersiz <b>{evaluation.skippedWithoutOtherVideo{'}'}</b></span>
+        </div>
+        <p className="muted tiny">Ölçümler kazanma oranı değildir. Gerçek oyun fiziği ve rakip tepkileri simüle edilmez.</p>
+      </article>
+
       <article className="replay-panel examples-panel">
-        <div className="examples-header"><h3>5. Eğitim veri kümesi</h3><button onClick={async () => { if (confirm('Tüm etiketli kararları ve kayıtlı kareleri silmek istiyor musun?')) { try { await clearFrameAssets(); } catch { /* Clear metadata even if the asset store is unavailable. */ } setFrames([]); restoredAssetIdsRef.current.clear(); setDataset(emptyDataset()); } }}>Veri kümesini temizle</button></div>
+        <div className="examples-header"><h3>6. Eğitim veri kümesi</h3><button onClick={async () => { if (confirm('Tüm etiketli kararları ve kayıtlı kareleri silmek istiyor musun?')) { try { await clearFrameAssets(); } catch { /* Clear metadata even if the asset store is unavailable. */ } setFrames([]); restoredAssetIdsRef.current.clear(); setDataset(emptyDataset()); } }}>Veri kümesini temizle</button></div>
         {dataset.examples.length ? <div className="example-list">{[...dataset.examples].reverse().slice(0, 30).map(example =>
           <div className="example-row" key={example.id}><div><strong>{cards.find(card => card.key === example.action.cardKey)?.name ?? example.action.cardKey}</strong>
             <span>{example.sourcePlayer} · {example.videoName} · {formatTime(example.timestampSeconds)}</span>
