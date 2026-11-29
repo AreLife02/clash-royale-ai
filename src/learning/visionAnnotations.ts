@@ -19,13 +19,15 @@ export type NormalizedAnnotation = {
 export type AnnotatedFrame = {
   id: string;
   fileName: string;
+  /** Stable source-match identifier used to prevent frame-level split leakage. */
+  videoId?: string;
   width: number;
   height: number;
   annotations: NormalizedAnnotation[];
 };
 
 export type CocoCategory = { id: number; name: string; supercategory: string };
-export type CocoImage = { id: number; file_name: string; width: number; height: number };
+export type CocoImage = { id: number; file_name: string; width: number; height: number; video_id?: string };
 export type CocoAnnotation = {
   id: number;
   image_id: number;
@@ -91,6 +93,7 @@ export function createCocoDataset(frames: readonly AnnotatedFrame[]): CocoDatase
     images.push({
       id: imageId,
       file_name: frame.fileName,
+      ...(frame.videoId ? { video_id: frame.videoId } : {}),
       width: Math.round(frame.width),
       height: Math.round(frame.height)
     });
