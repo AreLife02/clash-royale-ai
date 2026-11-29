@@ -103,7 +103,7 @@ Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik haml
 
 - `src/learning/replayMatchAdapter.ts`, Replay Lab'de doğrulanan her karar örneğini zaman damgalı manuel maç gözlemine çevirir.
 - Replay Lab içinde seçili videonun kararları saniyeye göre sıralanır ve tek bir maç durumu panelinde birleştirilir.
-- Kendi oynanan kartları, oyuncunun eli, iki tarafın elle doğrulanan iksir değerleri ve rakibin bilinen kartları aktarılır.
+- Kendi oynanan kartları, oyuncunun eli, elle doğrulanan iksir değerleri ve rakibin bilinen kartları aktarılır; rakip iksiri doğrulanmadıysa bilinmiyor olarak kalır.
 - Farklı videoların zaman çizelgeleri birbirine karıştırılmaz.
 - Rakibin bilinen kartları otomatik olarak oynanmış kart sayılmaz; birlik/kule konumu veya görüntü tanıma sonucu uydurulmaz.
 - Testler: `src/learning/replayMatchAdapter.test.ts` ve `src/engine/matchState.test.ts`.
