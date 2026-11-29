@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { analyzeMatchSnapshot } from '../engine/matchStrategy';
 import { buildMatchSnapshot } from '../engine/matchState';
 import type { MatchObservation } from '../engine/matchStateTypes';
@@ -7,11 +7,15 @@ import type { ReplayExample } from '../learning/types';
 type Props = { observations: MatchObservation[]; examples?: ReplayExample[] };
 
 export default function ReplayStrategyPanel({ observations, examples = [] }: Props) {
+  const [pressure, setPressure] = useState<'low' | 'medium' | 'high'>('medium');
   const snapshot = useMemo(() => buildMatchSnapshot(observations), [observations]);
-  const analysis = useMemo(() => analyzeMatchSnapshot(snapshot, examples), [snapshot, examples]);
+  const analysis = useMemo(() => analyzeMatchSnapshot(snapshot, examples, pressure), [snapshot, examples, pressure]);
   const cycle = analysis.opponentCycle;
   return <section className="panel replay-strategy-panel">
     <div className="section-title"><div><h2>Maçtan strateji üret</h2><p>Maç durumu → kart döngüsü → hamle puanlaması</p></div><span className="pill">{analysis.ready ? 'Analiz hazır' : 'Veri bekleniyor'}</span></div>
+    <label>Rakip baskısı<select value={pressure} onChange={event => setPressure(event.target.value as 'low' | 'medium' | 'high')}>
+      <option value="low">Düşük</option><option value="medium">Orta</option><option value="high">Yüksek</option>
+    </select></label>
     <div className="state-grid">
       <article><small>İksir avantajı</small><strong>{analysis.elixirAdvantage === null ? 'Bilinmiyor' : (analysis.elixirAdvantage > 0 ? '+' : '') + analysis.elixirAdvantage}</strong><small>Yalnızca güncel iki değer varsa</small></article>
       <article><small>Rakibin oynadığı kart</small><strong>{cycle.totalPlays}</strong><small>Doğrulanmış hamle</small></article>
