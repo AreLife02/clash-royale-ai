@@ -25,7 +25,7 @@ describe('cross-video replay evaluation', () => {
     ]);
     expect(report.totalExamples).toBe(3);
     expect(report.evaluatedExamples).toBe(3);
-    expect(report.skippedWithoutOtherVideo).toBe(0);
+    expect(report.skippedExamples).toBe(0);
     expect(report.learnedCoverage).toBe(1);
     expect(report.learnedTop1Accuracy).toBe(1);
     expect(report.heuristicTop3Accuracy).not.toBeNull();
@@ -37,7 +37,7 @@ describe('cross-video replay evaluation', () => {
       example('a2', 'same-match')
     ]);
     expect(report.evaluatedExamples).toBe(0);
-    expect(report.skippedWithoutOtherVideo).toBe(2);
+    expect(report.skippedExamples).toBe(2);
     expect(report.learnedTop1Accuracy).toBeNull();
   });
 
@@ -53,6 +53,6 @@ describe('cross-video replay evaluation', () => {
     const invalid = { ...example('a1', 'match-a'), action: { cardKey: 'hog-rider', x: 50, y: 50 } };
     const report = evaluateReplayDataset([invalid, example('b1', 'match-b')]);
     expect(report.evaluatedExamples).toBe(1);
-    expect(report.skippedWithoutOtherVideo).toBe(1);
+    expect(report.skippedExamples).toBe(1);
   });
 });
