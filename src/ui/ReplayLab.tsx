@@ -25,7 +25,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
   const [frames, setFrames] = useState<CapturedFrame[]>([]);
   const [selectedFrame, setSelectedFrame] = useState('');
   const [dataset, setDataset] = useState<ReplayDataset>(() => loadDataset());
-  const [sourcePlayer, setSourcePlayer] = useState('Mohammed Light');
+  const [sourcePlayer, setSourcePlayer] = useState('Bilinmiyor');
   const [ownElixir, setOwnElixir] = useState(5);
   const [opponentElixir, setOpponentElixir] = useState(5);
   const [phase, setPhase] = useState<MatchPhase>('single');
