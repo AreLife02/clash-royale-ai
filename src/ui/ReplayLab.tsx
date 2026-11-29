@@ -180,7 +180,7 @@ export default function ReplayLab() {
           )}
         </div>
       )}
-      {frameCount > 0 && <CardVisionLab analysisScopeKey={`${frameSession}:${framePage}`} frames={frameImages} selectedFrame={selectedFrame} existingEvents={events} onVerifiedEvent={event => setEvents(previous => appendVerifiedReplayEvent(previous, event))} />}
+      {frameCount > 0 && <CardVisionLab key={frameSession} videoSessionKey={frameSession} analysisScopeKey={`${frameSession}:${framePage}`} frames={frameImages} selectedFrame={selectedFrame} existingEvents={events} onVerifiedEvent={event => setEvents(previous => appendVerifiedReplayEvent(previous, event))} />}
       <div className="replay-import">
         <h3>Maç olaylarını içe aktar</h3>
         <p>İnsan tarafından kontrol edilmiş olay JSON dizisini yapıştır. Zaman damgası videonun başlangıcından itibaren milisaniye olmalı.</p>
