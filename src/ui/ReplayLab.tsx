@@ -15,7 +15,7 @@ import VisionAnnotator from './VisionAnnotator';
 import MatchStatePanel from './MatchStatePanel';
 import ReplayStrategyPanel from './ReplayStrategyPanel';
 
-type CapturedFrame = { id: string; seconds: number; videoId: string; imageUrl?: string };
+type CapturedFrame = { id: string; seconds: number; videoId?: string; imageUrl?: string };
 
 const phaseLabels: Record<MatchPhase, string> = {
   single: 'Normal iksir', double: 'Çift iksir', triple: 'Üçlü iksir', overtime: 'Uzatma'
