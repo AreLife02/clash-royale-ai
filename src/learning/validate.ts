@@ -1,7 +1,7 @@
 import type { ReplayEvent, ReplaySource } from './types';
 import { replayEventDeduplicationKey } from './review';
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
-const DATE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function validateReplaySources(sources: ReplaySource[]): string[] {
   const errors: string[] = [], ids = new Set<string>(), videoIds = new Set<string>();
   for (const source of sources) {
