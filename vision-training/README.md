@@ -13,10 +13,10 @@ Aim for hundreds of varied examples per class, across different arenas, animatio
 Python 3.10+ recommended:
 
 ```powershell
-python vision-training/prepare_dataset.py --coco .\\clash-royale-vision-coco.json --images .\\exported-images --output .\\dataset-yolo
+python vision-training/prepare_dataset.py --coco .\\clash-royale-vision-coco.json --images .\\exported-images --output .\\dataset-yolo --val-ratio 0.2 --seed 42
 ```
 
-The converter uses the annotation's `attributes.label` as the fine-grained class name and keeps the broad COCO category as a prefix. It creates deterministic train/validation splits and normalized YOLO boxes.
+The converter uses the annotation's `attributes.label` as the fine-grained class name and keeps the broad COCO category as a prefix. It validates image references, dimensions, category IDs, bounding boxes and safe image paths before writing normalized YOLO boxes.\n\nFor a trustworthy validation score, images from the same match must stay in the same split. The converter groups by the COCO image field `video_id` when present. If that field is absent, it falls back to image-level splitting and writes a warning to `manifest.json`; this fallback can leak near-identical frames between train and validation. The current ReplayLab export does not yet attach video IDs, so do not treat fallback validation metrics as independent-match performance. You can use `--group-field` to select another per-video COCO image field.
 
 ## 3. Train
 
@@ -39,6 +39,6 @@ The script exports the best checkpoint to ONNX after training. Keep the validati
 ## Current limitations
 
 - This is a training pipeline, not a pretrained model. No automatic card/unit/tower/elixir recognition is active in the app yet.
-- The current four broad categories are not enough by themselves to distinguish individual cards; use consistent object names in the annotation label field.
+- The current four broad categories are not enough by themselves to distinguish individual cards; use consistent object names in the annotation label field.\n- Review `dataset-yolo/manifest.json` before training. Check class counts and the split strategy; stop if it reports the image-level fallback for a dataset containing multiple frames from the same match.
 - The app's runtime ONNX loading and inference integration is the next engineering step after a real model and representative dataset exist.
 - Elixir is often better handled as a dedicated HUD region/value recognizer rather than a generic object detector; this pipeline currently treats it as a box-labeled class.
