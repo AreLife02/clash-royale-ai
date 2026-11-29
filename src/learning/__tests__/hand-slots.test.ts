@@ -81,6 +81,8 @@ describe('four-slot hand tracking', () => {
     expect(matchesWholeHandSample(slotSample, firstSlot)).toBe(false);
     expect(matchesHandSlotSample(slotSample, 0, firstSlot)).toBe(true);
     expect(matchesHandSlotSample({ ...slotSample, slotIndex: 1 }, 0, firstSlot)).toBe(false);
+    const legacyOffscreen = { region: { x: 0.7, y: 0.72, width: 0.6, height: 0.22 }, slotIndex: undefined };
+    expect(matchesWholeHandSample(legacyOffscreen, { x: 0.7, y: 0.72, width: 0.3, height: 0.22 })).toBe(true);
   });
 
   it('marks every visual change as uncertain rather than a verified play', () => {
