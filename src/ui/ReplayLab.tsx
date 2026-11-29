@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { replaySources } from '../learning/sources';
 import { countReviewedCardPlays, summarizeLearningCoverage } from '../learning/metrics';
 import { importReplayEvents } from '../learning/import';
+import { appendVerifiedReplayEvent } from '../learning/review';
 import type { ReplayEvent, ReplaySource } from '../learning/types';
 import CardVisionLab from './CardVisionLab';
 
@@ -178,7 +179,7 @@ export default function ReplayLab() {
           )}
         </div>
       )}
-      {frameCount > 0 && <CardVisionLab frames={frameImages} selectedFrame={selectedFrame} />}
+      {frameCount > 0 && <CardVisionLab frames={frameImages} selectedFrame={selectedFrame} existingEvents={events} onVerifiedEvent={event => setEvents(previous => appendVerifiedReplayEvent(previous, event))} />}
       <div className="replay-import">
         <h3>Maç olaylarını içe aktar</h3>
         <p>İnsan tarafından kontrol edilmiş olay JSON dizisini yapıştır. Zaman damgası videonun başlangıcından itibaren milisaniye olmalı.</p>
