@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -147,10 +148,14 @@ def convert(
     )
 
     for split in ("train", "val"):
-        (output_dir / "images" / split).mkdir(parents=True, exist_ok=True)
-        (output_dir / "labels" / split).mkdir(parents=True, exist_ok=True)
+        for kind in ("images", "labels"):
+            target_dir = output_dir / kind / split
+            if target_dir.exists():
+                shutil.rmtree(target_dir)
+            target_dir.mkdir(parents=True, exist_ok=True)
 
     copied = {"train": 0, "val": 0}
+    content_splits: dict[str, tuple[str, str]] = {}
     split_classes = {"train": Counter(), "val": Counter()}
     for image in images:
         image_id = image["id"]
@@ -158,6 +163,15 @@ def convert(
         if not source.is_file():
             raise FileNotFoundError(f"Missing image asset: {source}")
         split = "val" if image_id in val_ids else "train"
+        content_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+        previous = content_splits.get(content_hash)
+        if previous and previous[0] != split:
+            raise ValueError(
+                f"Identical image content appears in both train and validation: "
+                f"{previous[1]} and {image['file_name']}. Remove duplicate/re-uploaded frames "
+                "or group their source matches together before training."
+            )
+        content_splits[content_hash] = (split, image["file_name"])
         target_name = f"{image_id}_{source.name}"
         shutil.copy2(source, output_dir / "images" / split / target_name)
         label_lines = []
