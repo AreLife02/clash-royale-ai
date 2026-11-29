@@ -4,61 +4,53 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 
 ## Şu anki durum
 
-- Electron + React + TypeScript başlangıç uygulaması
-- Manuel maç durumu girişi
-- 120 kartlık kataloğu (RoyaleAPI cr-api-data, 2026-11-29 anlık görüntüsü): iksir, tür, nadirlik, arena
-- Katalog doğrulaması (`src/data/validate.ts`): yinelenen anahtar/kimlik, geçersiz iksir/tür/nadirlik yakalanır; bozuk veride uygulama başlamaz
-- Basit, açıklanabilir 1v1 hamle puanlama sezgiseli
-- Öneri gerekçeleri ve güven puanı
-- Canlı oyun bağlantısı veya hesap otomasyonu yok
+- Electron + React + TypeScript masaüstü uygulaması
+- Manuel maç durumu girişi ve açıklanabilir başlangıç strateji sezgiseli
+- Kart kataloğu ve kart döngüsü / rakip döngüsü / iksir / eşleşme modülleri
+- Replay Lab: sekiz doğrulanmış video bağlantısı, profesyonel maç ve deste oynanışı kategorileri; JSON olay içe aktarma ve cihazda yerel saklama
+- Replay event şeması: kart oynama, kule hasarı, kule yıkımı, iksir aşaması ve maç sonucu
+- Kaynak ve olay doğrulaması; yalnızca insan tarafından doğrulanmış kart olayları öğrenme kapsamına girer
+- GitHub Actions: typecheck, Vitest ve üretim derlemesi
 
-> Bu sürüm profesyonel oyuncu seviyesinde değildir. Strateji motoru yalnızca mimari başlangıçtır; kart verileri ve karar kuralları doğrulanıp genişletilmelidir.
+> Önemli: Video bağlantılarının eklenmesi, videoların indirildiği veya AI'ın bunlardan otomatik öğrendiği anlamına gelmez. Henüz otomatik video analizi ya da eğitilmiş profesyonel model yoktur. Replay Lab şu anda kaynak havuzunu ve veri hazırlama altyapısını gösterir.
 
-## Strateji motoru modülleri (`src/engine`)
+## Replay Learning
 
-- `cycle.ts`: kendi kart döngümüz (el 4 + sıra 4, oynanan kart 4 kart sonra döner), 4 kart döngü maliyeti.
-- `opponent.ts`: rakibin oynadığı kartlardan sıra/el çıkarımı (son 4 oynanan kart sıradadır), tutarsızlık denetimi.
-- `elixir.ts`: iksir üretimi (2,8 sn/iksir, süre çarpanları), harcamaya göre iksir tahmini, avantaj ve takas.
-- `matchup.ts`: etiketlere dayalı karşı kart ipuçları ve deste profili (sezgisel).
-- Testler: `npm test` (Vitest). Henüz arayüze bağlanmadı (Aşama 4-5).
-- Rakip deste tahmini: görülmeyen kart sayısı hesaplanır; olası kartları tahmin etmek için doğrulanmış deste verisi gerekir, henüz yok.
+Ayrıntılar için [docs/replay-learning.md](docs/replay-learning.md) dosyasına bak.
 
-## Kart verisi hakkında
+Kaynaklar [src/learning/sources.ts](src/learning/sources.ts) içinde tutulur. Her kayıt video kimliği, kanal, oyuncular, arketip etiketleri, yayın tarihi ve doğrulanmışsa süre bilgisi içerir.
 
-- `src/data/cards.ts`: kaynak veriden üretilmiştir, elle düzenlenmez.
-- `src/data/cardTraits.ts`: elle verilen rol/etiketler. Yalnızca emin olunan kartlar yazıldı; diğer birimler `unclassified` kalır.
-- `src/data/cardNamesTr.ts`: Türkçe adlar hafızadan yazıldı, oyundan doğrulanmadı; olmayanlar İngilizce görünür.
-- Anlık görüntü oyundaki en yeni kartları içermeyebilir (ör. yakın zamanda eklenenler yok). Güncel `cards.json` ile yenilenmelidir.
+Olay verileri [src/learning/types.ts](src/learning/types.ts) şemasını izler. JSON olay dizileri [src/learning/import.ts](src/learning/import.ts) ile doğrulanabilir. Makine tarafından önerilen olaylar insan kontrolünden geçmeden doğrulanmış eğitim verisi sayılmaz.
 
-## Gereksinimler
+Başlangıç kaynakları:
+- Profesyonel maçlar: CRL 2025/2026 ve Dünya Finalleri
+- Deste oynanışları: özellikle uzun 2.6 Hog Cycle videosu, Royal Giant ve çoklu arketip eşleşmeleri
+- Etiketlenen arketipler: Hog 2.6, Log Bait, X-Bow, Golem, LavaLoon, Miner Control, Graveyard ve Royal Giant
 
-- Windows 10/11
-- Node.js 20 veya üzeri
-- npm
+## Geliştirme
 
-## Kurulum
+Gereksinimler: Windows 10/11, Node.js 20+ ve npm.
 
 ```powershell
 npm install
 npm run dev
 ```
 
-## Windows derleme
+Kontroller:
 
 ```powershell
+npm run typecheck
+npm test
 npm run build
 ```
 
-Bu başlangıç deposuna sonraki aşamada electron-builder ile Windows kurulum paketi eklenecek.
+## Sıradaki teknik aşamalar
 
-## Yol haritası
-
-1. Doğrulanmış kart kataloğu ve kart özellikleri
-2. Deste analizi, sinerji ve karşı deste değerlendirmesi
-3. Rakip kart döngüsü ve iksir tahmini
-4. Profesyonel maç/replay verilerinden strateji kuralları
-5. Maç kaydı içe aktarma ve görüntü analizi
-6. 2v2 ve diğer modlar için ayrı strateji profilleri
+1. Replay Lab içine olay içe aktarma ve insan doğrulama arayüzü.
+2. Kullanıcının yerel video dosyasında zaman damgalı kare çıkarımı.
+3. Kart tanıma önerileri ve güven/provenance bilgisi.
+4. İnsan düzeltmesi sonrası olayların eğitim kümesine alınması.
+5. Maç bazında ayrılmış eğitim/doğrulama verisiyle arketip politikalarının değerlendirilmesi.
 
 ## Güvenli kullanım
 

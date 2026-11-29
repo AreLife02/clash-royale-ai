@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { cards, cardsByKey } from '../data/catalog';
 import { recommend } from '../engine/recommend';
 import type { Card, MatchState } from '../engine/types';
+import ReplayLab from './ReplayLab';
 
 const DEFAULT_DECK = ['knight', 'archers', 'fireball', 'giant', 'cannon', 'minions', 'musketeer', 'zap'];
 
@@ -91,6 +92,8 @@ export default function App() {
         <strong>Geliştirme prototipi</strong>
         <span>Uygulama canlı oyuna bağlanmaz. Analizler mevcut kart kataloğu ve strateji kurallarıyla üretilir.</span>
       </section>
+
+      <ReplayLab />
 
       <div className="layout">
         <section className="panel">
