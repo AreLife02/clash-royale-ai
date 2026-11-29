@@ -13,7 +13,7 @@ const state: MatchState = {
   phase: 'single', pressure: 'medium'
 };
 
-function sample(id: string, cardKey: string): ReplayExample {
+function sample(id: string, cardKey: string, observation = {\n  ownElixir: 6, opponentElixir: 4, phase: 'single' as const,\n  opponentCards: [], ownHand: ['cannon', 'knight']\n}): ReplayExample {
   return {
     id, sourcePlayer: 'Mohammed Light', videoName: 'match.mp4', timestampSeconds: 20,
     observation: {
@@ -35,7 +35,7 @@ describe('recommendWithExamples', () => {
     expect(result[0].title).not.toContain('Öğrenilmiş örnek');
   });
 
-  it('keeps baseline recommendations when there are no examples', () => {
+  it('falls back to the baseline when replay examples describe a distant match state', () => {\n    const result = recommendWithExamples(state, [sample('far', 'cannon', {\n      ownElixir: 0, opponentElixir: 10, phase: 'overtime',\n      opponentCards: ['golem', 'lightning'], ownHand: ['lava-hound', 'balloon']\n    })]);\n    expect(result[0].title).not.toContain('Öğrenilmiş örnek');\n  });\n\n  it('keeps baseline recommendations when there are no examples', () => {
     expect(recommendWithExamples(state, [])).toEqual(expect.any(Array));
     expect(recommendWithExamples(state, [])[0].title).not.toContain('Öğrenilmiş örnek');
   });
