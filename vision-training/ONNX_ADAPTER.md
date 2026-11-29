@@ -52,3 +52,16 @@ The adapter performs letterboxing, RGB tensor preparation, output decoding, coor
 - Unknown labels are returned in `unresolvedCardLabels` instead of being guessed.
 - Tower and elixir detections are returned as ignored until dedicated OCR/value extraction exists. Numeric tower health and elixir must be supplied in the context.
 - The mapper does not create actions or control the game.
+## Desktop model test screen
+
+The desktop app includes a **Model testi** tab. Select:
+
+1. The exported `.onnx` file.
+2. `classes.json` from the same training run (ordered exactly as the model output classes).
+3. A local Clash Royale screenshot.
+
+Press **Görüntüyü analiz et** to run a single-frame inference through ONNX Runtime Web (WASM) and draw normalized detections over the image. The first run downloads the pinned ONNX Runtime Web 1.22.0 JavaScript/WASM runtime from jsDelivr; model and screenshot files are read locally.
+
+`prepare_dataset.py` writes `classes.json` into the dataset folder. `train.py` copies the ordered class list into the training run folder next to `training-summary.json` and the exported ONNX model.
+
+This is a manual still-image test harness, not continuous video capture, OCR, or live gameplay. The ONNX export must use the documented YOLOv8 detection output contract. No model is included in the repository.
