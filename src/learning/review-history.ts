@@ -28,8 +28,7 @@ function csvCell(value: unknown): string {
 
 export function reviewHistoryToCsv(history: ReviewDecision[]): string {
   const columns: (keyof ReviewDecision)[] = ['id','updatedAt','decision','sourceId','matchId','player','fileName','timestampMs','cardKey','suggestedCardKey','elixirBefore','eventId','frameKey'];
-  return [columns.join(','), ...history.map(item => columns.map(column => csvCell(item[column])).join(','))].join('\r
-');
+  return [columns.join(','), ...history.map(item => columns.map(column => csvCell(item[column])).join(','))].join(String.fromCharCode(13, 10));
 }
 
 export type ReviewHistoryImportReport = {
