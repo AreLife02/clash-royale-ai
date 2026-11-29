@@ -13,13 +13,20 @@ const state: MatchState = {
   phase: 'single', pressure: 'medium'
 };
 
-function sample(id: string, cardKey: string): ReplayExample {
+function sample(
+  id: string,
+  cardKey: string,
+  observation: ReplayExample['observation'] = {
+    ownElixir: 6,
+    opponentElixir: 4,
+    phase: 'single' as const,
+    opponentCards: [] as string[],
+    ownHand: ['cannon', 'knight']
+  }
+): ReplayExample {
   return {
-    id, sourcePlayer: 'Mohammed Light', videoName: 'match.mp4', timestampSeconds: 20,
-    observation: {
-      ownElixir: 6, opponentElixir: 4, phase: 'single',
-      opponentCards: [], ownHand: ['cannon', 'knight']
-    },
+    id, sourcePlayer: 'Bilinmiyor', videoName: 'match.mp4', timestampSeconds: 20,
+    observation,
     action: { cardKey, x: 45, y: 55 }, notes: '', createdAt: new Date(0).toISOString()
   };
 }
@@ -32,6 +39,17 @@ describe('recommendWithExamples', () => {
 
   it('falls back to the baseline when the learned card is not in hand', () => {
     const result = recommendWithExamples(state, [sample('a', 'giant')]);
+    expect(result[0].title).not.toContain('Öğrenilmiş örnek');
+  });
+
+  it('falls back to the baseline when replay examples describe a distant match state', () => {
+    const result = recommendWithExamples(state, [sample('far', 'cannon', {
+      ownElixir: 0,
+      opponentElixir: 10,
+      phase: 'overtime',
+      opponentCards: ['golem', 'lightning'],
+      ownHand: ['lava-hound', 'balloon']
+    })]);
     expect(result[0].title).not.toContain('Öğrenilmiş örnek');
   });
 

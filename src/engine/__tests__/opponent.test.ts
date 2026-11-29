@@ -6,6 +6,7 @@ describe('rakip takibi', () => {
     const t = trackOpponent(['a', 'b', 'c']);
     expect(t.queue).toBeNull();
     expect(t.unseenSlots).toBe(5);
+    expect(t.possiblyInHand).toEqual([]);
     expect(t.errors).toHaveLength(0);
   });
 

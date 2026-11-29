@@ -7,10 +7,10 @@ const state: ReplayObservation = {
   opponentCards: ['hog-rider', 'fireball'], ownHand: ['cannon', 'knight', 'log', 'musketeer']
 };
 
-function example(id: string, cardKey: string, x = 50, y = 50): ReplayExample {
+function example(id: string, cardKey: string, x = 50, y = 50, observation = state): ReplayExample {
   return {
     id, sourcePlayer: 'Mohammed Light', videoName: 'match.mp4', timestampSeconds: 30,
-    observation: state, action: { cardKey, x, y }, notes: '', createdAt: new Date(0).toISOString()
+    observation, action: { cardKey, x, y }, notes: '', createdAt: new Date(0).toISOString()
   };
 }
 
@@ -33,5 +33,33 @@ describe('predictFromExamples', () => {
     ]);
     expect(result?.x).toBe(50);
     expect(result?.y).toBe(40);
+  });
+
+  it('rejects examples from a substantially different match state', () => {
+    const unrelated: ReplayObservation = {
+      ownElixir: 0, opponentElixir: 10, phase: 'overtime',
+      opponentCards: ['golem', 'lightning'], ownHand: ['lava-hound', 'balloon']
+    };
+    expect(predictFromExamples(state, [example('far', 'cannon', 50, 50, unrelated)])).toBeNull();
+  });
+
+  it('does not penalize a replay just because opponent elixir is unknown', () => {
+    const unknownOpponentElixir = { ...state, opponentElixir: null };
+    const result = predictFromExamples(unknownOpponentElixir, [example('unknown-elixir', 'cannon')]);
+    expect(result?.cardKey).toBe('cannon');
+  });
+
+  it('uses the recent opponent card sequence when comparing replay states', () => {
+    const withHistory = { ...state, opponentPlayedCards: ['hog-rider', 'fireball', 'ice-spirit', 'cannon'] };
+    const matching = predictFromExamples(withHistory, [example('match', 'cannon', 50, 50, withHistory)]);
+    const different = predictFromExamples(withHistory, [example('different', 'cannon', 50, 50, {
+      ...withHistory, opponentPlayedCards: ['golem', 'lightning', 'baby-dragon', 'tornado']
+    })]);
+    expect(matching?.confidence).toBeGreaterThan(different?.confidence ?? 0);
+  });
+
+  it('does not report perfect confidence from a single example', () => {
+    const result = predictFromExamples(state, [example('only', 'cannon')]);
+    expect(result?.confidence).toBeLessThan(1);
   });
 });
