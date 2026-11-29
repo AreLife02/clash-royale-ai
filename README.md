@@ -88,3 +88,16 @@ Bu başlangıç deposuna sonraki aşamada electron-builder ile Windows kurulum p
 ## Güvenli kullanım
 
 Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik hamle göndermez, hesap kimlik bilgisi istemez ve oyun istemcisini kontrol etmez.
+
+
+## Aşama 3 — Maç durumu birleştirme
+
+- `src/engine/matchStateTypes.ts`: zaman damgalı gözlem, kule, birlik ve güven/freshness tipleri.
+- `src/engine/matchState.ts`: farklı karelerden gelen kısmi gözlemleri tek maç durumunda birleştirir.
+- İksir ve oyuncu eli yalnızca açıkça gözlemlendiğinde güncellenir; rakip iksiri bilinmiyorsa `null` kalır.
+- Rakibin görülen kart geçmişi, kule canı ve normalize arena birlik koordinatları izlenir.
+- Gözlemler 3 saniyeye kadar güncel, 3–12 saniye arası eskimekte, 12 saniyeden sonra eski olarak işaretlenir; eski değer gizlenmez.
+- Uygulamada **Maç durumu** sekmesi sentetik örnekleri gösterir ve geliştirici/etiket verisi JSON gözlemi alabilir.
+- Testler: `src/engine/matchState.test.ts`.
+
+**Sınır:** Henüz YOLO ağırlığı veya canlı ekran yakalama bağlantısı yok. Paneldeki başlangıç örnekleri sentetiktir; otomatik kart/iksir/kule tanıma yapıldığı anlamına gelmez.
