@@ -72,3 +72,9 @@ footer { margin-top: 20px; color: #65748b; font-size: 10px; text-align: center; 
 .replay-import button { margin-top: 9px; padding: 9px 13px; border: 1px solid #5276b4; border-radius: 8px; color: #e8f0ff; background: #23395e; cursor: pointer; font-size: 11px; }
 .import-feedback { margin: 9px 0 0; padding-left: 18px; color: #8dd9b5; font-size: 10px; line-height: 1.6; }
 .import-feedback.error { color: #e6a3a3; }
+
+.frame-extractor { margin-top: 14px; padding: 14px; border: 1px solid #303c50; border-radius: 11px; background: #121a27; }
+.frame-extractor h3 { margin: 0 0 6px; color: #dce5f4; }
+.frame-extractor p { margin: 0 0 10px; color: #8796ad; font-size: 10px; line-height: 1.6; }
+.frame-extractor button:disabled { opacity: .6; cursor: wait; }
+.frame-feedback { margin: 9px 0 0 !important; color: #a9c5ff !important; overflow-wrap: anywhere; }

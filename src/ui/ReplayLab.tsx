@@ -36,6 +36,8 @@ export default function ReplayLab() {
   const [events, setEvents] = useState<ReplayEvent[]>(loadSavedEvents);
   const [importFeedback, setImportFeedback] = useState<string[]>([]);
   const [feedbackIsError, setFeedbackIsError] = useState(false);
+  const [frameFeedback, setFrameFeedback] = useState('');
+  const [extractingFrames, setExtractingFrames] = useState(false);
   const coverage = useMemo(() => summarizeLearningCoverage(replaySources, events), [events]);
   const professional = replaySources.filter(source => source.kind === 'professional-match').length;
   const deckFocused = replaySources.filter(source => source.kind === 'deck-gameplay').length;
@@ -44,6 +46,22 @@ export default function ReplayLab() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
   }, [events]);
+
+  async function selectVideoAndExtractFrames() {
+    if (!window.crReplay) { setFrameFeedback('Bu işlem yalnızca masaüstü uygulamasında kullanılabilir.'); return; }
+    setExtractingFrames(true);
+    setFrameFeedback('');
+    try {
+      const result = await window.crReplay.selectAndExtractFrames();
+      if (result.cancelled) setFrameFeedback('Video seçimi iptal edildi.');
+      else if (result.error) setFrameFeedback(result.error);
+      else setFrameFeedback(`${result.frameCount} kare çıkarıldı. Kayıt yeri: ${result.outputDirectory} · Zaman damgası listesi: ${result.manifestPath}`);
+    } catch (error) {
+      setFrameFeedback(`Kare çıkarımı başarısız: ${String(error).slice(0, 180)}`);
+    } finally {
+      setExtractingFrames(false);
+    }
+  }
 
   function validateAndSaveEvents() {
     const report = importReplayEvents(eventJson, new Set(replaySources.map(source => source.id)));
@@ -83,6 +101,12 @@ export default function ReplayLab() {
             </div>
           </article>
         ))}
+      </div>
+      <div className="replay-import frame-extractor">
+        <h3>Yerel videodan kare çıkar</h3>
+        <p>Bilgisayarındaki maç videosundan her 10 saniyede bir kare çıkarılır. En fazla 180 kare işlenir; video internete yüklenmez. FFmpeg bilgisayarda kurulu ve PATH içinde olmalı.</p>
+        <button type="button" onClick={selectVideoAndExtractFrames} disabled={extractingFrames}>{extractingFrames ? 'Kareler çıkarılıyor...' : 'Video seç ve kareleri çıkar'}</button>
+        {frameFeedback && <p className="frame-feedback">{frameFeedback}</p>}
       </div>
       <div className="replay-import">
         <h3>Maç olaylarını içe aktar</h3>

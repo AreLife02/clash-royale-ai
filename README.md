@@ -46,11 +46,10 @@ npm run build
 
 ## Sıradaki teknik aşamalar
 
-1. Replay Lab içine olay içe aktarma ve insan doğrulama arayüzü.
-2. Kullanıcının yerel video dosyasında zaman damgalı kare çıkarımı.
-3. Kart tanıma önerileri ve güven/provenance bilgisi.
-4. İnsan düzeltmesi sonrası olayların eğitim kümesine alınması.
-5. Maç bazında ayrılmış eğitim/doğrulama verisiyle arketip politikalarının değerlendirilmesi.
+1. Çıkarılan kareleri Replay Lab içinde önizleme ve zaman damgasıyla gösterme.
+2. Kart tanıma önerileri ve güven/provenance bilgisi.
+3. İnsan düzeltmesi sonrası olayların eğitim kümesine alınması.
+4. Maç bazında ayrılmış eğitim/doğrulama verisiyle arketip politikalarının değerlendirilmesi.
 
 ## Güvenli kullanım
 
