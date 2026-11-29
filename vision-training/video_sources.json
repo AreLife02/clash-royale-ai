@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-11-30",
+  "description": "Curated candidate sources for Clash Royale replay-frame collection. Entries are leads, not verified training data.",
+  "collection_rules": {
+    "only_collect_content_with_permission": true,
+    "respect_youtube_terms_and_creator_rights": true,
+    "never_treat_video_title_or_deck_tag_as_ground_truth_labels": true,
+    "require_visual_review_before_training": true,
+    "keep_all_frames_from_one_match_in_the_same_dataset_split": true,
+    "shorts_and_highlight_compilations_are_not_priority_sources": true
+  },
+  "sources": [
+    {
+      "id": "crl26-grand-final-light-pedro",
+      "url": "https://www.youtube.com/watch?v=h3xKF0jhaXg",
+      "title": "CRL26 World Finals - Grand Final: Mohamed Light vs CAL Pedro",
+      "channel": "Clash Royale Esports",
+      "source_type": "official_tournament_match",
+      "players": ["Mohamed Light", "Pedro"],
+      "deck_archetypes": ["mixed_competitive"],
+      "duration_seconds": 2838,
+      "priority": "high",
+      "status": "candidate_needs_visual_review"
+    },
+    {
+      "id": "crl26-lower-final-light-sub",
+      "url": "https://www.youtube.com/watch?v=_5pOB9v8fSo",
+      "title": "CRL26 World Finals - Lower Bracket Finals: Mohamed Light vs CAL Sub",
+      "channel": "Clash Royale Esports",
+      "source_type": "official_tournament_match",
+      "players": ["Mohamed Light", "Sub"],
+      "deck_archetypes": ["mixed_competitive"],
+      "duration_seconds": 1131,
+      "priority": "high",
+      "status": "candidate_needs_visual_review"
+    },
+    {
+      "id": "ian77-2-6-perfect-gameplay-nov-2026",
+      "url": "https://www.youtube.com/watch?v=3o0uSXkbwwI",
+      "title": "30 Minutes of the Most PERFECT 2.6 Hog Cycle Gameplay You'll Ever See",
+      "channel": "Ian77 - Clash Royale",
+      "source_type": "deck_focused_gameplay",
+      "players": ["Ian77"],
+      "deck_archetypes": ["hog_cycle_2_6"],
+      "duration_seconds": 1808,
+      "priority": "high",
+      "status": "candidate_needs_visual_review"
+    },
+    {
+      "id": "ian77-2-6-top-ladder-season-end",
+      "url": "https://www.youtube.com/watch?v=G7cTO29IaQA",
+      "title": "Playing 2.6 Hog Cycle on TOP Ladder in Season End",
+      "channel": "Ian77 - Clash Royale",
+      "source_type": "deck_focused_gameplay",
+      "players": ["Ian77"],
+      "deck_archetypes": ["hog_cycle_2_6"],
+      "priority": "high",
+      "status": "candidate_needs_visual_review"
+    },
+    {
+      "id": "ryley-2-6-hog-cycle-guide",
+      "url": "https://www.youtube.com/watch?v=h16sj_76LSg",
+      "title": "How to Master 2.6 Hog Cycle in Clash Royale",
+      "channel": "Ryley - Clash Royale",
+      "source_type": "guide_with_gameplay",
+      "players": ["Ryley"],
+      "deck_archetypes": ["hog_cycle_2_6"],
+      "priority": "medium",
+      "status": "review_only_until_match_segments_are_verified"
+    },
+    {
+      "id": "touristcr-pekka-bridge-spam-top-50",
+      "url": "https://www.youtube.com/watch?v=ggoJ9zDE9GU",
+      "title": "P.E.K.K.A Bridge Spam Is BACK in Top Ladder! | TOP 50 Gameplay",
+      "channel": "TouristCR - Clash Royale",
+      "source_type": "deck_focused_gameplay",
+      "players": ["TouristCR"],
+      "deck_archetypes": ["pekka_bridge_spam"],
+      "priority": "high",
+      "status": "candidate_needs_visual_review"
+    },
+    {
+      "id": "adrian-piedra-royal-giant-meta",
+      "url": "https://www.youtube.com/watch?v=p6I593H88es",
+      "title": "The BEST Royal Giant in the NEW META",
+      "channel": "Adrian Piedra en Clash Royale",
+      "source_type": "deck_focused_gameplay",
+      "players": ["Adrian Piedra"],
+      "deck_archetypes": ["royal_giant"],
+      "priority": "medium",
+      "status": "candidate_needs_visual_review"
+    },
+    {
+      "id": "ian77-five-best-decks-nov-2026",
+      "url": "https://www.youtube.com/watch?v=0DHGOVOGUpM",
+      "title": "5 BEST Decks in Clash Royale for the NEW META",
+      "channel": "Ian77 - Clash Royale",
+      "source_type": "multi_deck_guide",
+      "players": ["Ian77"],
+      "deck_archetypes": ["mixed_archetypes"],
+      "priority": "low",
+      "status": "review_only_until_match_segments_and_decks_are_verified"
+    }
+  ],
+  "planned_archetype_coverage": [
+    "hog_cycle_2_6",
+    "hog_earthquake_cycle",
+    "log_bait",
+    "x_bow_cycle",
+    "miner_control",
+    "graveyard_control",
+    "lava_l oon",
+    "golem_beatdown",
+    "royal_giant",
+    "pekka_bridge_spam",
+    "royal_hogs",
+    "balloon",
+    "mortar_cycle",
+    "other_meta_and_off_meta_decks"
+  ]
+}
