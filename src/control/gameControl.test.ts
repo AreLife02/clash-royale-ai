@@ -30,13 +30,15 @@ describe('game control safety gate', () => {
       .toMatchObject({ approved: false, reason: 'emergency-stop' });
   });
 
-  it('rejects missing, stale, and implausibly future observations', () => {
+  it('rejects missing, stale, future, and invalid-time observations', () => {
     expect(validateProposedMove(null, move, armed, 10_500))
       .toMatchObject({ approved: false, reason: 'missing-observation' });
     expect(validateProposedMove(observation, move, armed, 12_000))
       .toMatchObject({ approved: false, reason: 'stale-observation' });
     expect(validateProposedMove({ ...observation, observedAtMs: 11_000 }, move, armed, 10_500))
       .toMatchObject({ approved: false, reason: 'future-observation' });
+    expect(validateProposedMove({ ...observation, observedAtMs: Number.NaN }, move, armed, 10_500))
+      .toMatchObject({ approved: false, reason: 'invalid-timestamp' });
   });
 
   it('rejects low-confidence observations and moves', () => {
