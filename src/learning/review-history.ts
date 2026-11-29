@@ -95,7 +95,7 @@ export function normalizeStoredReviewHistory(value: unknown): ReviewDecision[] {
   });
   if (errors.length) return { decisions: existing, errors, added: 0, skipped: 0 };
 
-  const byId = new Map(existing.map(item => [item.id, item]));
+  const normalizedExisting = normalizeStoredReviewHistory(existing);\n  const byId = new Map(normalizedExisting.map(item => [item.id, item]));
   const incoming = new Map<string, ReviewDecision>();
   let skipped = 0;
   for (const item of normalized) {
@@ -114,6 +114,6 @@ export function normalizeStoredReviewHistory(value: unknown): ReviewDecision[] {
   }
   if (errors.length) return { decisions: existing, errors, added: 0, skipped: 0 };
   const additions = [...incoming.values()].filter(item => !byId.has(item.id));
-  const decisions = [...existing, ...additions].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id.localeCompare(b.id));
+  const decisions = [...normalizedExisting, ...additions].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id.localeCompare(b.id));
   return { decisions, errors: [], added: additions.length, skipped };
 }
