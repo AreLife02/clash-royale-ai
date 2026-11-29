@@ -2,6 +2,45 @@
 
 This folder contains the first real detector-training pipeline. It does **not** include trained weights: a useful model requires a labeled replay dataset created in the desktop app.
 
+
+## 0. Automatically collect replay frames
+
+Install the Python dependencies (Python 3.10+). FFmpeg should be available on PATH for video formats that require it.
+
+Extract frames from one or more local videos or YouTube replay URLs that you own or are authorized to download:
+
+```powershell
+python -m pip install -r vision-training/requirements.txt
+python vision-training/collect_replay_frames.py --source "C:\\Replays\\match1.mp4" "https://www.youtube.com/watch?v=VIDEO_ID" --output .\\replay-collection --interval 1.0 --dedupe-distance 4
+```
+
+The collector samples at a configurable interval, removes near-identical consecutive frames using a perceptual difference hash, preserves a stable `video_id` and timestamp on every COCO image, and writes:
+- `replay-collection/frames/<video_id>/`: extracted JPEG frames
+- `replay-collection/annotations.json`: COCO annotation template with match IDs (annotations are intentionally empty)
+- `replay-collection/collection-manifest.json`: source, duration, sampled/kept frame counts and duplicate counts
+
+YouTube's embedded player cannot expose video pixels to the desktop app because of browser cross-origin restrictions. This separate command-line collector downloads the user-supplied source with yt-dlp; use it only where you have the right to download/process the video and comply with the platform's terms. It does not bypass private videos, DRM, or access controls.
+
+Annotate the extracted images in a COCO-compatible annotation tool. Keep each image's `video_id` unchanged when exporting. The collector does not invent boxes or class labels.
+
+## Dataset quality report
+
+Before conversion, inspect coverage and integrity:
+
+```powershell
+python vision-training/dataset_report.py --coco .\\replay-collection\\annotations.json --images .\\replay-collection\\frames --output .\\dataset-quality-report.json --minimum-per-class 100 --expected-class unit_knight --expected-class unit_hog_rider --expected-class tower_princess_tower
+```
+
+The report lists per-class box counts, missing expected classes, underrepresented classes, exact duplicate image files, missing image assets, missing match IDs, frames per match and whether a match-safe split is possible. Add `--expected-class` for every class required by the intended model. A low count is a warning, not proof of sufficient visual diversity.
+
+Then convert the annotated collection:
+
+```powershell
+python vision-training/prepare_dataset.py --coco .\\replay-collection\\annotations.json --images .\\replay-collection\\frames --output .\\dataset-yolo --val-ratio 0.2 --seed 42
+```
+
+The default is fail-closed: at least two distinct match IDs are required and all frames from one match remain in one split. The image-level override is for explicitly labeled prototypes only; training and evaluation reject that split strategy by default.
+
 ## 1. Export labeled frames
 
 In ReplayLab, capture frames from a local replay, draw boxes around objects, and choose meaningful names (for example `Knight`, `Hog Rider`, `Princess Tower`). Export the COCO JSON and all referenced image files into one folder. The JSON and images must be kept together; the current UI downloads them as separate files.
@@ -16,7 +55,7 @@ Python 3.10+ recommended:
 python vision-training/prepare_dataset.py --coco .\\clash-royale-vision-coco.json --images .\\exported-images --output .\\dataset-yolo --val-ratio 0.2 --seed 42
 ```
 
-The converter uses the annotation's `attributes.label` as the fine-grained class name and keeps the broad COCO category as a prefix. It validates image references, dimensions, category IDs, bounding boxes and safe image paths before writing normalized YOLO boxes.\n\nFor a trustworthy validation score, images from the same match must stay in the same split. The converter groups by the COCO image field `video_id` when present. If that field is absent, it falls back to image-level splitting and writes a warning to `manifest.json`; this fallback can leak near-identical frames between train and validation. ReplayLab now writes the stable source identifier to each COCO image as `video_id`, so frames captured from one local match stay together. Older exports without this field still use the warning-producing fallback. You can use `--group-field` to select another per-video COCO image field.
+The converter uses the annotation's `attributes.label` as the fine-grained class name and keeps the broad COCO category as a prefix. It validates image references, dimensions, category IDs, bounding boxes and safe image paths before writing normalized YOLO boxes.\n\nFor a trustworthy validation score, images from the same match must stay in the same split. The converter groups by the COCO image field `video_id` when present. If that field is absent, it falls back to image-level splitting and writes a warning to `manifest.json`; this fallback can leak near-identical frames between train and validation. ReplayLab now writes the stable source identifier to each COCO image as `video_id`, so frames captured from one local match stay together. Older exports without this field must be annotated with match IDs or explicitly marked as an unsafe prototype. You can use `--group-field` to select another per-video COCO image field.
 
 ## 3. Train
 
