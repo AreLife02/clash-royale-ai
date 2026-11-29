@@ -60,7 +60,6 @@ export default function CardVisionLab({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const availableCards = useMemo(() => cards.filter(card => !card.special), []);
-  const reviewedFrameKeys = useMemo(() => new Set(decisions.map(item => item.frameKey)), [decisions]);
 
   function updateRegion(field: keyof CropRegion, value: string) {
     const numeric = Number(value);
