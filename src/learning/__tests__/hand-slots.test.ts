@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findHandSlotChangeCandidates, sameCropRegion, splitHandRegionIntoSlots, type HandSlotFeature } from '../hand-slots';
+import { findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, normalizeHandRegion, sameCropRegion, splitHandRegionIntoSlots, type HandSlotFeature } from '../hand-slots';
 
 const frame = (slotIndex: 0 | 1 | 2 | 3, fileName: string, timestampMs: number, feature: number[]): HandSlotFeature => ({
   slotIndex, fileName, timestampMs, feature
@@ -56,6 +56,31 @@ describe('four-slot hand tracking', () => {
     const [firstSlot] = splitHandRegionIntoSlots(whole);
     expect(sameCropRegion(whole, whole)).toBe(true);
     expect(sameCropRegion(whole, firstSlot.region)).toBe(false);
+  });
+
+  it('clips an off-screen hand crop before splitting so all four slots remain distinct', () => {
+    const slots = splitHandRegionIntoSlots({ x: 0.7, y: 0.72, width: 0.6, height: 0.22 });
+    expect(slots).toHaveLength(4);
+    expect(slots.map(slot => slot.region.x)).toEqual([0.7, 0.775, 0.85, 0.925]);
+    expect(slots.every(slot => slot.region.x >= 0 && slot.region.x + slot.region.width <= 1)).toBe(true);
+    expect(new Set(slots.map(slot => JSON.stringify(slot.region))).size).toBe(4);
+  });
+
+  it('rejects hand crops too narrow to create four distinct minimum-width slots', () => {
+    expect(normalizeHandRegion({ x: 0.98, y: 0.7, width: 0.02, height: 0.2 })).toBeNull();
+    expect(splitHandRegionIntoSlots({ x: 0.98, y: 0.7, width: 0.02, height: 0.2 })).toEqual([]);
+  });
+
+  it('keeps legacy whole-hand labels separate from slot labels even when rectangles coincide', () => {
+    const whole = { x: 0.35, y: 0.72, width: 0.3, height: 0.22 };
+    const firstSlot = splitHandRegionIntoSlots(whole)[0].region;
+    const legacySample = { region: firstSlot, slotIndex: undefined };
+    const slotSample = { region: firstSlot, slotIndex: 0 as const };
+    expect(matchesWholeHandSample(legacySample, firstSlot)).toBe(true);
+    expect(matchesHandSlotSample(legacySample, 0, firstSlot)).toBe(false);
+    expect(matchesWholeHandSample(slotSample, firstSlot)).toBe(false);
+    expect(matchesHandSlotSample(slotSample, 0, firstSlot)).toBe(true);
+    expect(matchesHandSlotSample({ ...slotSample, slotIndex: 1 }, 0, firstSlot)).toBe(false);
   });
 
   it('marks every visual change as uncertain rather than a verified play', () => {
