@@ -30,6 +30,29 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 - `src/data/cardNamesTr.ts`: Türkçe adlar hafızadan yazıldı, oyundan doğrulanmadı; olmayanlar İngilizce görünür.
 - Anlık görüntü oyundaki en yeni kartları içermeyebilir (ör. yakın zamanda eklenenler yok). Güncel `cards.json` ile yenilenmelidir.
 
+
+## Aşama 4 — Replay öğrenme laboratuvarı
+
+- Windows masaüstü uygulamasında yerel maç videosu seçme.
+- Video oynatılırken istenen zamanlarda kare yakalama ve kareler arasında gezinme.
+- Oyuncu adı, iksir, maç aşaması, görülen rakip kartları, eldeki kartlar, oynanan kart ve normalize yerleşim koordinatlarını elle etiketleme.
+- Etiketleri sürümlü JSON veri kümesi olarak dışa/içe aktarma; etiketler uygulamanın yerel depolamasında tutulur.
+- Etiketli örneklerden şeffaf en yakın komşu (nearest-neighbour) taklit başlangıç politikası.
+- Veri kümesi doğrulaması ve temel taklit politikası testleri.
+
+### Bilinen sınırlar
+
+Video kareleri çıkarılır; kart, birlik, kule ve iksir tanıma henüz otomatik değildir. Bu alanlar için lisanslı/izinli maç videolarından hazırlanmış, doğrulanmış etiketli veri ve ayrı bir bilgisayarlı görü modeli gerekir. Mevcut taklit politikası gerçek bir derin öğrenme modeli değildir; yalnızca benzer etiketli durumları karşılaştırır. Gerçek maç verisi eklenmeden Mohammed Light'ın oyun tarzını öğrendiği söylenemez.
+
+### Kullanım
+
+1. Uygulamada **Maç analizi ve öğrenme** sekmesini aç.
+2. Bir maç videosu seç ve oynatıcıyı kararın gerçekleştiği ana getir.
+3. **Bu kareyi yakala** ile kareyi kaydet.
+4. İksir, görülen kartlar, oynanan kart ve yaklaşık yerleşimi doğrula.
+5. **Kararı eğitim verisine ekle** ile örneği kaydet.
+6. Verileri JSON olarak dışa aktar ve başka kurulumlara aktar.
+
 ## Gereksinimler
 
 - Windows 10/11

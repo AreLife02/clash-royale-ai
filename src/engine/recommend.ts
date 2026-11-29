@@ -47,3 +47,40 @@ export function recommend(state: MatchState): Recommendation[] {
     warning: 'Başlangıç sezgiseli: profesyonel oyuncu performansı veya kazanma garantisi değildir.'
   }));
 }
+
+import { predictFromExamples } from '../learning/imitation';
+import type { ReplayExample } from '../learning/types';
+
+/**
+ * Uses replay-derived labelled decisions when a matching affordable card is
+ * currently in hand; otherwise keeps the existing transparent baseline.
+ */
+export function recommendWithExamples(state: MatchState, examples: readonly ReplayExample[]): Recommendation[] {
+  const baseline = recommend(state);
+  if (!examples.length) return baseline;
+
+  const learned = predictFromExamples({
+    ownElixir: state.ownElixir,
+    opponentElixir: state.opponentElixir,
+    phase: state.phase,
+    opponentCards: state.opponentKnownCards.map(card => card.key),
+    ownHand: state.ownHand.map(card => card.key)
+  }, examples);
+
+  if (!learned) return baseline;
+  const card = state.ownHand.find(item => item.key === learned.cardKey && item.elixir <= state.ownElixir);
+  if (!card) return baseline;
+
+  const learnedRecommendation: Recommendation = {
+    title: `Öğrenilmiş örnek: ${card.name} (${card.elixir} iksir)`,
+    confidence: Math.max(0, Math.min(1, learned.confidence)),
+    reasoning: [
+      learned.explanation,
+      `Benzer kararların ortalama yerleşimi: X ${learned.x}%, Y ${learned.y}%.`,
+      `Eşleşen etiketli örnek sayısı: ${learned.neighbors}.`
+    ],
+    warning: 'Bu öneri yalnızca içe aktarılan/etiketlenen maç örneklerinden gelir; profesyonel performans garantisi değildir.'
+  };
+
+  return [learnedRecommendation, ...baseline.filter(item => !item.title.startsWith(card.name)).slice(0, 2)];
+}

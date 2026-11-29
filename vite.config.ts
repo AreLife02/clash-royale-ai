@@ -6,7 +6,7 @@ const csp = {
   name: 'inject-csp',
   apply: 'build' as const,
   transformIndexHtml(html: string) {
-    const meta = `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />`;
+    const meta = `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:" />`;
     return html.replace('</title>', `</title>\n    ${meta}`);
   }
 };

@@ -1,0 +1,231 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { cards } from '../data/catalog';
+import { emptyDataset, loadDataset, parseDataset, saveDataset } from '../learning/dataset';
+import { predictFromExamples } from '../learning/imitation';
+import { visionCapability } from '../learning/vision';
+import type { MatchPhase, ReplayDataset, ReplayExample, ReplayObservation } from '../learning/types';
+
+type CapturedFrame = { id: string; seconds: number; imageUrl: string };
+
+const phaseLabels: Record<MatchPhase, string> = {
+  single: 'Normal iksir', double: 'Çift iksir', triple: 'Üçlü iksir', overtime: 'Uzatma'
+};
+
+export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (examples: ReplayExample[]) => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const objectUrlsRef = useRef<string[]>([]);
+  const [videoUrl, setVideoUrl] = useState('');
+  const [videoName, setVideoName] = useState('');
+  const [duration, setDuration] = useState(0);
+  const [frames, setFrames] = useState<CapturedFrame[]>([]);
+  const [selectedFrame, setSelectedFrame] = useState('');
+  const [dataset, setDataset] = useState<ReplayDataset>(() => loadDataset());
+  const [sourcePlayer, setSourcePlayer] = useState('Mohammed Light');
+  const [ownElixir, setOwnElixir] = useState(5);
+  const [opponentElixir, setOpponentElixir] = useState(5);
+  const [phase, setPhase] = useState<MatchPhase>('single');
+  const [cardKey, setCardKey] = useState(cards[0]?.key ?? '');
+  const [x, setX] = useState(50);
+  const [y, setY] = useState(50);
+  const [opponentCardsText, setOpponentCardsText] = useState('');
+  const [ownHandText, setOwnHandText] = useState('');
+  const [notes, setNotes] = useState('');
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    saveDataset(dataset);
+    onExamplesChange(dataset.examples);
+  }, [dataset, onExamplesChange]);
+
+  useEffect(() => () => {
+    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+  }, []);
+
+  const activeFrame = frames.find(frame => frame.id === selectedFrame) ?? frames[frames.length - 1];
+  const observation: ReplayObservation = useMemo(() => ({
+    ownElixir,
+    opponentElixir,
+    phase,
+    opponentCards: splitKeys(opponentCardsText),
+    ownHand: splitKeys(ownHandText)
+  }), [ownElixir, opponentElixir, phase, opponentCardsText, ownHandText]);
+  const learned = useMemo(() => predictFromExamples(observation, dataset.examples), [observation, dataset.examples]);
+  const selectedCard = cards.find(card => card.key === cardKey);
+
+  function loadVideo(file?: File) {
+    if (!file) return;
+    setFrames([]);
+    setSelectedFrame('');
+    setVideoName(file.name);
+    const nextUrl = URL.createObjectURL(file);
+    objectUrlsRef.current.push(nextUrl);
+    setVideoUrl(nextUrl);
+    setMessage('Video yüklendi. İstediğin anlarda kare yakalayabilirsin.');
+  }
+
+  function captureFrame() {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      setMessage('Önce videoyu başlatıp yakalamak istediğin ana getir.');
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 960 / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const context = canvas.getContext('2d');
+    if (!context) {
+      setMessage('Video karesi okunamadı.');
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const frame: CapturedFrame = {
+      id: `frame-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      seconds: video.currentTime,
+      imageUrl: canvas.toDataURL('image/jpeg', 0.78)
+    };
+    setFrames(current => [...current, frame]);
+    setSelectedFrame(frame.id);
+    setMessage(`Kare ${formatTime(frame.seconds)} zamanında yakalandı. Şimdi kararı etiketleyebilirsin.`);
+  }
+
+  function addExample() {
+    if (!activeFrame || !selectedCard) {
+      setMessage('Önce videodan bir kare yakala ve oynanan kartı seç.');
+      return;
+    }
+    const example: ReplayExample = {
+      id: `example-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      sourcePlayer: sourcePlayer.trim() || 'Bilinmiyor',
+      videoName,
+      timestampSeconds: activeFrame.seconds,
+      observation,
+      action: { cardKey, x, y },
+      notes: notes.trim(),
+      createdAt: new Date().toISOString()
+    };
+    setDataset(current => ({ ...current, examples: [...current.examples, example] }));
+    setMessage('Karar eğitim veri kümesine eklendi.');
+    setNotes('');
+  }
+
+  function exportDataset() {
+    const blob = new Blob([JSON.stringify(dataset, null, 2)], { type: 'application/json' });
+    downloadBlob(blob, 'clash-royale-ai-replay-dataset.json');
+  }
+
+  async function importDataset(file?: File) {
+    if (!file) return;
+    try {
+      const parsed = parseDataset(JSON.parse(await file.text()));
+      setDataset(current => ({ ...current, examples: [...current.examples, ...parsed.examples] }));
+      setMessage(`${parsed.examples.length} örnek içe aktarıldı.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Dosya içe aktarılamadı.');
+    }
+  }
+
+  function deleteExample(id: string) {
+    setDataset(current => ({ ...current, examples: current.examples.filter(example => example.id !== id) }));
+  }
+
+  return (
+    <section className="replay-lab">
+      <div className="replay-heading">
+        <div><p className="eyebrow">AŞAMA 4 · REPLAY LEARNING</p><h2>Maç analizi ve öğrenme laboratuvarı</h2>
+          <p>Maç videosundan kare yakala, kararları doğrula ve örneklerden strateji öğren.</p></div>
+        <div className="dataset-count"><strong>{dataset.examples.length}</strong><span>etiketli karar</span></div>
+      </div>
+
+      <div className="replay-grid">
+        <article className="replay-panel">
+          <h3>1. Maç videosu</h3>
+          <label className="file-picker">Video seç<input type="file" accept="video/*" onChange={event => loadVideo(event.target.files?.[0])} /></label>
+          {videoUrl ? <>
+            <video ref={videoRef} src={videoUrl} controls onLoadedMetadata={event => setDuration(event.currentTarget.duration)} />
+            <div className="video-actions"><span>{videoName} · {formatTime(duration)}</span><button onClick={captureFrame}>Bu kareyi yakala</button></div>
+          </> : <div className="video-empty">MP4, WebM veya tarayıcının desteklediği bir video seç.</div>}
+          {frames.length > 0 && <div className="frame-strip">{frames.map(frame =>
+            <button key={frame.id} className={selectedFrame === frame.id ? 'frame-thumb active' : 'frame-thumb'} onClick={() => setSelectedFrame(frame.id)}>
+              <img src={frame.imageUrl} alt={`Kare ${formatTime(frame.seconds)}`} /><small>{formatTime(frame.seconds)}</small>
+            </button>
+          )}</div>}
+          {activeFrame && <div className="selected-frame"><img src={activeFrame.imageUrl} alt="Seçili maç karesi" /><span>Etiketlenecek an: {formatTime(activeFrame.seconds)}</span></div>}
+        </article>
+
+        <article className="replay-panel">
+          <h3>2. Kareyi ve kararı etiketle</h3>
+          <label>Oyuncu / veri kaynağı<input value={sourcePlayer} onChange={event => setSourcePlayer(event.target.value)} /></label>
+          <label>Kendi iksirin <b>{ownElixir}</b><input type="range" min="0" max="10" value={ownElixir} onChange={event => setOwnElixir(Number(event.target.value))} /></label>
+          <label>Rakip iksiri <b>{opponentElixir}</b><input type="range" min="0" max="10" value={opponentElixir} onChange={event => setOpponentElixir(Number(event.target.value))} /></label>
+          <label>Maç aşaması<select value={phase} onChange={event => setPhase(event.target.value as MatchPhase)}>{Object.entries(phaseLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+          <label>Oynanan kart<select value={cardKey} onChange={event => setCardKey(event.target.value)}>{cards.filter(card => !card.special).map(card => <option key={card.key} value={card.key}>{card.name} · {card.elixir} iksir</option>)}</select></label>
+          <label>Rakibin görülen kartları (virgülle ayır)<input value={opponentCardsText} onChange={event => setOpponentCardsText(event.target.value)} placeholder="hog-rider, fireball, log" /></label>
+          <label>Elindeki kartlar (virgülle ayır)<input value={ownHandText} onChange={event => setOwnHandText(event.target.value)} placeholder="knight, archers, fireball, giant" /></label>
+          <div className="placement-label"><strong>Yerleşim koordinatı</strong><span>X {x}% · Y {y}%</span></div>
+          <label>X<input type="range" min="0" max="100" value={x} onChange={event => setX(Number(event.target.value))} /></label>
+          <label>Y<input type="range" min="0" max="100" value={y} onChange={event => setY(Number(event.target.value))} /></label>
+          <label>Not<input value={notes} onChange={event => setNotes(event.target.value)} placeholder="Örn. rakibin tankına karşı savunma" /></label>
+          <button className="primary-action" disabled={!activeFrame} onClick={addExample}>Kararı eğitim verisine ekle</button>
+          {message && <p className="replay-message">{message}</p>}
+        </article>
+      </div>
+
+      <div className="replay-grid lower">
+        <article className="replay-panel">
+          <h3>3. Görüntü tanıma durumu</h3>
+          <p className="muted">Video karelerini çıkarma çalışıyor. Otomatik kart/birlik/kule/iksir tanıma modeli henüz eklenmedi; bu nedenle veriler insan tarafından doğrulanıyor.</p>
+          <div className="capability-list">
+            <span>Video kareleri <b className="ready">Hazır</b></span>
+            <span>Kart tanıma <b>Model gerekli</b></span>
+            <span>Birlik ve kule tanıma <b>Model gerekli</b></span>
+            <span>İksir tanıma <b>Model gerekli</b></span>
+          </div>
+          <small className="muted">Durum kodu: {visionCapability.cardRecognition}</small>
+        </article>
+        <article className="replay-panel">
+          <h3>4. Öğrenilmiş örnek eşleştirmesi</h3>
+          {learned ? <div className="learned-result"><strong>{cards.find(card => card.key === learned.cardKey)?.name ?? learned.cardKey}</strong>
+            <span>Benzer örneklerde ağırlıklı tercih · %{Math.round(learned.confidence * 100)}</span>
+            <span>Önerilen yerleşim: X {learned.x}% / Y {learned.y}%</span>
+            <small>{learned.explanation} ({learned.neighbors} eşleşme)</small></div>
+            : <p className="muted">Henüz etiketli örnek yok. Birkaç farklı maç durumu eklediğinde benzer durumlar karşılaştırılabilir.</p>}
+          <div className="dataset-actions">
+            <button onClick={exportDataset} disabled={!dataset.examples.length}>JSON dışa aktar</button>
+            <label className="file-picker secondary">JSON içe aktar<input type="file" accept="application/json,.json" onChange={event => importDataset(event.target.files?.[0])} /></label>
+          </div>
+          <p className="muted tiny">Bu, etiketli örneklerle çalışan açıklanabilir bir başlangıç modelidir; derin öğrenme eğitimi değildir.</p>
+        </article>
+      </div>
+
+      <article className="replay-panel examples-panel">
+        <div className="examples-header"><h3>5. Eğitim veri kümesi</h3><button onClick={() => { if (confirm('Tüm etiketli kararları silmek istiyor musun?')) setDataset(emptyDataset()); }}>Veri kümesini temizle</button></div>
+        {dataset.examples.length ? <div className="example-list">{[...dataset.examples].reverse().slice(0, 30).map(example =>
+          <div className="example-row" key={example.id}><div><strong>{cards.find(card => card.key === example.action.cardKey)?.name ?? example.action.cardKey}</strong>
+            <span>{example.sourcePlayer} · {example.videoName} · {formatTime(example.timestampSeconds)}</span>
+            <small>{phaseLabels[example.observation.phase]} · iksir {example.observation.ownElixir}/{example.observation.opponentElixir} · X{example.action.x}/Y{example.action.y}</small></div>
+            <button onClick={() => deleteExample(example.id)}>Sil</button></div>
+        )}</div> : <p className="muted">Henüz veri yok. İlk örneği eklediğinde burada görünecek.</p>}
+      </article>
+    </section>
+  );
+}
+
+function splitKeys(value: string): string[] {
+  return [...new Set(value.split(',').map(item => item.trim()).filter(Boolean))];
+}
+
+function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds)) return '00:00';
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}

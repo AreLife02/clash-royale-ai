@@ -1,0 +1,63 @@
+import type { LearnedAction, ReplayExample, ReplayObservation } from './types';
+
+/**
+ * Transparent nearest-neighbour imitation baseline.
+ * This retrieves similar labelled decisions; it is not a neural network and
+ * does not claim professional-level play.
+ */
+export function predictFromExamples(
+  observation: ReplayObservation,
+  examples: readonly ReplayExample[],
+  limit = 5
+): LearnedAction | null {
+  if (examples.length === 0) return null;
+
+  const scored = examples.map(example => ({
+    example,
+    distance: stateDistance(observation, example.observation)
+  })).sort((a, b) => a.distance - b.distance).slice(0, Math.max(1, limit));
+
+  const weights = new Map<string, { weight: number; x: number; y: number; count: number }>();
+  for (const item of scored) {
+    const key = item.example.action.cardKey;
+    const weight = 1 / (0.15 + item.distance);
+    const current = weights.get(key) ?? { weight: 0, x: 0, y: 0, count: 0 };
+    current.weight += weight;
+    current.x += item.example.action.x * weight;
+    current.y += item.example.action.y * weight;
+    current.count += 1;
+    weights.set(key, current);
+  }
+
+  const ranked = [...weights.entries()].sort((a, b) => b[1].weight - a[1].weight);
+  const [cardKey, best] = ranked[0];
+  const totalWeight = ranked.reduce((sum, item) => sum + item[1].weight, 0);
+  const confidence = totalWeight > 0 ? best.weight / totalWeight : 0;
+
+  return {
+    cardKey,
+    x: Math.round(best.x / best.weight),
+    y: Math.round(best.y / best.weight),
+    confidence,
+    neighbors: best.count,
+    explanation: `${scored.length} benzer etiketli karar karşılaştırıldı; en sık ağırlıklı eşleşen kart seçildi.`
+  };
+}
+
+function stateDistance(a: ReplayObservation, b: ReplayObservation): number {
+  const elixirDistance = (Math.abs(a.ownElixir - b.ownElixir) + Math.abs(a.opponentElixir - b.opponentElixir)) / 20;
+  const phaseDistance = a.phase === b.phase ? 0 : 0.25;
+  const opponentDistance = setDistance(a.opponentCards, b.opponentCards) * 0.35;
+  const handDistance = setDistance(a.ownHand, b.ownHand) * 0.25;
+  return elixirDistance + phaseDistance + opponentDistance + handDistance;
+}
+
+function setDistance(left: readonly string[], right: readonly string[]): number {
+  const a = new Set(left);
+  const b = new Set(right);
+  const union = new Set([...a, ...b]);
+  if (union.size === 0) return 0;
+  let intersection = 0;
+  a.forEach(value => { if (b.has(value)) intersection += 1; });
+  return 1 - intersection / union.size;
+}
