@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cards } from '../data/catalog';
 import { emptyDataset, loadDataset, parseDataset, saveDataset } from '../learning/dataset';
 import { predictFromExamples } from '../learning/imitation';
+import { clearFrameAssets, deleteFrameAsset, loadFrameAsset, saveFrameAsset } from '../learning/frameStore';
 import { visionCapability } from '../learning/vision';
 import type { MatchPhase, ReplayDataset, ReplayExample, ReplayObservation } from '../learning/types';
 import YouTubeReplayPlayer from './YouTubeReplayPlayer';
@@ -41,6 +42,34 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     saveDataset(dataset);
     onExamplesChange(dataset.examples);
   }, [dataset, onExamplesChange]);
+
+  const restoredAssetIdsRef = useRef(new Set<string>());
+  useEffect(() => {
+    let cancelled = false;
+    async function restoreSavedFrames() {
+      const saved = dataset.examples.filter(example => example.frameAssetId && !restoredAssetIdsRef.current.has(example.frameAssetId));
+      const restored = await Promise.all(saved.map(async example => {
+        const assetId = example.frameAssetId!;
+        restoredAssetIdsRef.current.add(assetId);
+        try {
+          const blob = await loadFrameAsset(assetId);
+          if (!blob) return null;
+          return { id: assetId, seconds: example.timestampSeconds, imageUrl: URL.createObjectURL(blob) } satisfies CapturedFrame;
+        } catch {
+          return null;
+        }
+      }));
+      if (cancelled) {
+        restored.forEach(frame => { if (frame?.imageUrl) URL.revokeObjectURL(frame.imageUrl); });
+        return;
+      }
+      const available = restored.filter((frame): frame is CapturedFrame => frame !== null);
+      available.forEach(frame => { if (frame.imageUrl) objectUrlsRef.current.push(frame.imageUrl); });
+      if (available.length) setFrames(current => [...current.filter(frame => !available.some(item => item.id === frame.id)), ...available]);
+    }
+    void restoreSavedFrames();
+    return () => { cancelled = true; };
+  }, [dataset.examples]);
 
   useEffect(() => () => {
     objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
@@ -124,7 +153,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     setMessage(`Kare ${formatTime(frame.seconds)} zamanında yakalandı. Şimdi kararı etiketleyebilirsin.`);
   }
 
-  function addExample() {
+  async function addExample() {
     if (!activeFrame || !selectedCard) {
       setMessage('Önce videodan bir kare yakala ve oynanan kartı seç.');
       return;
@@ -133,11 +162,22 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
       setMessage(`${selectedCard.name} için ${selectedCard.elixir} iksir gerekir; mevcut iksir ${ownElixir}.`);
       return;
     }
+    const exampleId = `example-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    let frameAssetId: string | undefined;
+    if (activeFrame.imageUrl) {
+      try {
+        await saveFrameAsset(activeFrame.id, activeFrame.imageUrl);
+        frameAssetId = activeFrame.id;
+      } catch (error) {
+        setMessage(error instanceof Error ? `Karar eklendi ancak kare kalıcı kaydedilemedi: ${error.message}` : 'Karar eklendi ancak kare kalıcı kaydedilemedi.');
+      }
+    }
     const example: ReplayExample = {
-      id: `example-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: exampleId,
       sourcePlayer: sourcePlayer.trim() || 'Bilinmiyor',
       videoName,
       timestampSeconds: activeFrame.seconds,
+      ...(frameAssetId ? { frameAssetId } : {}),
       observation: {
         ...observation,
         // The played card had to be in hand at the decision moment.
@@ -148,7 +188,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
       createdAt: new Date().toISOString()
     };
     setDataset(current => ({ ...current, examples: [...current.examples, example] }));
-    setMessage('Karar eğitim veri kümesine eklendi.');
+    setMessage(frameAssetId ? 'Karar ve video karesi kalıcı eğitim verisine eklendi.' : 'Karar eğitim veri kümesine eklendi.');
     setNotes('');
   }
 
@@ -168,7 +208,13 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     }
   }
 
-  function deleteExample(id: string) {
+  async function deleteExample(id: string) {
+    const target = dataset.examples.find(example => example.id === id);
+    if (target?.frameAssetId) {
+      try { await deleteFrameAsset(target.frameAssetId); } catch { /* Metadata deletion should still proceed. */ }
+      restoredAssetIdsRef.current.delete(target.frameAssetId);
+      setFrames(current => current.filter(frame => frame.id !== target.frameAssetId));
+    }
     setDataset(current => ({ ...current, examples: current.examples.filter(example => example.id !== id) }));
   }
 
@@ -255,7 +301,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
       </div>
 
       <article className="replay-panel examples-panel">
-        <div className="examples-header"><h3>5. Eğitim veri kümesi</h3><button onClick={() => { if (confirm('Tüm etiketli kararları silmek istiyor musun?')) setDataset(emptyDataset()); }}>Veri kümesini temizle</button></div>
+        <div className="examples-header"><h3>5. Eğitim veri kümesi</h3><button onClick={async () => { if (confirm('Tüm etiketli kararları ve kayıtlı kareleri silmek istiyor musun?')) { try { await clearFrameAssets(); } catch { /* Clear metadata even if the asset store is unavailable. */ } setFrames([]); restoredAssetIdsRef.current.clear(); setDataset(emptyDataset()); } }}>Veri kümesini temizle</button></div>
         {dataset.examples.length ? <div className="example-list">{[...dataset.examples].reverse().slice(0, 30).map(example =>
           <div className="example-row" key={example.id}><div><strong>{cards.find(card => card.key === example.action.cardKey)?.name ?? example.action.cardKey}</strong>
             <span>{example.sourcePlayer} · {example.videoName} · {formatTime(example.timestampSeconds)}</span>
