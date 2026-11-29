@@ -119,8 +119,9 @@ export default function CardVisionLab({
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setMessage('Etiketli örnek silindi.');
   }
+  function reviewKey(prediction: Prediction): string { return [sourceId, matchId.trim(), player, prediction.timestampMs, prediction.fileName].join('|'); }
   function rejectAsNotCard(prediction: Prediction) {
-    saveDecision({ frameKey: prediction.fileName, timestampMs: prediction.timestampMs, decision: 'not-card', updatedAt: new Date().toISOString() });
+    saveDecision({ frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', updatedAt: new Date().toISOString() });
     setMessage(`${timestampLabel(prediction.timestampMs)} karesi kart olayı olarak reddedildi; replay ve eğitim verisine eklenmedi.`);
   }
   function confirmCard(prediction: Prediction) {
@@ -135,7 +136,7 @@ export default function CardVisionLab({
         return;
       }
       onVerifiedEvent(event);
-      saveDecision({ frameKey: prediction.fileName, timestampMs: prediction.timestampMs, decision: 'verified', cardKey: event.cardKey, updatedAt: new Date().toISOString() });
+      saveDecision({ frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'verified', cardKey: event.cardKey, updatedAt: new Date().toISOString() });
       setMessage(`${timestampLabel(prediction.timestampMs)} zamanındaki ${cards.find(card => card.key === event.cardKey)?.name ?? event.cardKey} olayı insan tarafından doğrulandı ve replay kayıtlarına eklendi.`);
     } catch (error) {
       setMessage(String(error));
@@ -202,7 +203,7 @@ export default function CardVisionLab({
             </label>
           </div>
           {predictions.map(prediction => {
-            const decision = decisions.find(item => item.frameKey === prediction.fileName);
+            const decision = decisions.find(item => item.frameKey === reviewKey(prediction));
             const selectedCard = selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey ?? availableCards[0]?.key ?? '';
             return (
               <article className="vision-review-item" key={prediction.fileName}>
