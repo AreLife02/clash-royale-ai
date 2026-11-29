@@ -8,6 +8,8 @@ export const DEFAULT_VISION_REGIONS: Record<VisionRegionType, CropRegion> = {
 };
 export type CardVisualSample = {
   regionType?: VisionRegionType;
+  /** Slot provenance for new hand samples; omitted on legacy whole-hand and non-hand samples. */
+  slotIndex?: 0 | 1 | 2 | 3;
   id: string;
   cardKey: string;
   feature: number[];
