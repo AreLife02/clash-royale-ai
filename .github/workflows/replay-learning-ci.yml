@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/stage-4-replay-learning
 
 jobs:
   verify:
