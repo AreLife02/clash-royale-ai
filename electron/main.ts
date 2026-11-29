@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
+import { hashVideoFile } from './video-identity';
 import { promisify } from 'node:util';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,6 +19,7 @@ async function selectAndExtractFrames() {
   });
   if (selection.canceled || !selection.filePaths[0]) return { cancelled: true };
 
+  const videoId = await hashVideoFile(selection.filePaths[0]);
   const sessionId = String(Date.now());
   const outputDirectory = path.join(app.getPath('userData'), 'replay-frames', sessionId);
   await mkdir(outputDirectory, { recursive: true });
@@ -37,6 +39,7 @@ async function selectAndExtractFrames() {
     const manifestPath = path.join(outputDirectory, 'manifest.json');
     const manifest = {
       schemaVersion: 1,
+      videoId,
       sourceFileName: path.basename(selection.filePaths[0]),
       intervalSeconds: FRAME_INTERVAL_SECONDS,
       frames: frameFiles.map((fileName, index) => ({
@@ -45,7 +48,7 @@ async function selectAndExtractFrames() {
       }))
     };
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
-    return { cancelled: false, sessionId, frameCount, outputDirectory, manifestPath };
+    return { cancelled: false, sessionId, videoId, frameCount, outputDirectory, manifestPath };
   } catch (error) {
     const message = String(error);
     if (message.includes('ENOENT') || message.toLowerCase().includes('not found')) {

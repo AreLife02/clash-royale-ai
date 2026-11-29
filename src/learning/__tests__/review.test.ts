@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { appendVerifiedReplayEvent, createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../review';
+import { appendVerifiedReplayEvent, createReviewFrameKey, createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../review';
 import { validateReplayEvents } from '../validate';
 import { importReplayEvents } from '../import';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../review-history';
 const input = { sourceId: 'ian77-hog-26-long-gameplay', matchId: 'match-1', timestampMs: 12500, player: 'blue' as const, cardKey: 'hog-rider', elixirBefore: 8 };
+describe('stable video-scoped review keys', () => {
+ it('keeps the same frame decision addressable when the same video is extracted again', () => {
+  const input = { videoId: 'sha256-video-a', sourceId: 'source-1', matchId: 'match-27', player: 'red' as const, timestampMs: 20000, fileName: 'frame-000003.jpg' };
+  expect(createReviewFrameKey(input)).toBe(createReviewFrameKey({ ...input }));
+ });
+ it('keeps identical frame names and timestamps separate across different videos', () => {
+  const input = { videoId: 'sha256-video-a', sourceId: 'source-1', matchId: 'match-27', player: 'red' as const, timestampMs: 20000, fileName: 'frame-000003.jpg' };
+  expect(createReviewFrameKey(input)).not.toBe(createReviewFrameKey({ ...input, videoId: 'sha256-video-b' }));
+ });
+});
+
 describe('human-reviewed card events', () => {
  it('creates a timestamped human-verified card-play event', () => { expect(createVerifiedCardPlayEvent(input)).toMatchObject({ timestampMs: 12500, type: 'card-play', cardKey: 'hog-rider', annotation: 'human-verified' }); });
  it('rejects missing context and invalid elixir values', () => { expect(() => createVerifiedCardPlayEvent({ ...input, matchId: ' ' })).toThrow(); expect(() => createVerifiedCardPlayEvent({ ...input, elixirBefore: 11 })).toThrow(); });

@@ -48,6 +48,7 @@ export default function ReplayLab() {
   const [frameFeedback, setFrameFeedback] = useState('');
   const [extractingFrames, setExtractingFrames] = useState(false);
   const [frameSession, setFrameSession] = useState('');
+  const [videoId, setVideoId] = useState('');
   const [frameCount, setFrameCount] = useState(0);
   const [framePage, setFramePage] = useState(0);
   const [frameImages, setFrameImages] = useState<FrameImage[]>([]);
@@ -74,6 +75,7 @@ export default function ReplayLab() {
       };
     });
     setFrameImages(frames);
+    setSelectedFrame(null);
     Promise.all(frames.map(async frame => {
       const result = await window.crReplay!.getFrame(frameSession, frame.fileName);
       return { ...frame, ...result };
@@ -95,6 +97,7 @@ export default function ReplayLab() {
       else if (result.error) setFrameFeedback(result.error);
       else if (result.sessionId && result.frameCount) {
         setFrameSession(result.sessionId);
+        setVideoId(result.videoId ?? result.sessionId);
         setFrameCount(result.frameCount);
         setFramePage(0);
         setSelectedFrame(null);
@@ -179,7 +182,7 @@ export default function ReplayLab() {
           )}
         </div>
       )}
-      {frameCount > 0 && <CardVisionLab frames={frameImages} selectedFrame={selectedFrame} existingEvents={events} onVerifiedEvent={event => setEvents(previous => appendVerifiedReplayEvent(previous, event))} />}
+      {frameCount > 0 && <CardVisionLab key={frameSession} videoSessionKey={videoId || frameSession} analysisScopeKey={`${frameSession}:${framePage}`} frames={frameImages} selectedFrame={selectedFrame} existingEvents={events} onVerifiedEvent={event => setEvents(previous => appendVerifiedReplayEvent(previous, event))} />}
       <div className="replay-import">
         <h3>Maç olaylarını içe aktar</h3>
         <p>İnsan tarafından kontrol edilmiş olay JSON dizisini yapıştır. Zaman damgası videonun başlangıcından itibaren milisaniye olmalı.</p>
