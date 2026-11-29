@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { cards } from '../data/catalog';
 import { replaySources } from '../learning/sources';
-import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
+import { createReviewFrameKey, createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
 import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
@@ -181,7 +181,7 @@ export default function CardVisionLab({
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setMessage('Etiketli örnek silindi.');
   }
-  function reviewKey(prediction: Prediction): string { return JSON.stringify([videoSessionKey, sourceId, matchId.trim(), player, prediction.timestampMs, prediction.fileName]); }
+  function reviewKey(prediction: Prediction): string { return createReviewFrameKey({ videoId: videoSessionKey, sourceId, matchId, player, timestampMs: prediction.timestampMs, fileName: prediction.fileName }); }
   function rejectAsNotCard(prediction: Prediction) {
     saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? prediction.matches[0]?.cardKey, updatedAt: new Date().toISOString() });
     setMessage(`${timestampLabel(prediction.timestampMs)} karesi kart olayı olarak reddedildi; replay ve eğitim verisine eklenmedi.`);
