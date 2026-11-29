@@ -32,7 +32,7 @@ def youtube_id(source: str) -> str | None:
     host = (url.hostname or "").lower()
     if host in {"youtu.be", "www.youtu.be"}:
         candidate = url.path.strip("/").split("/")[0]
-    elif host.endswith("youtube.com") or host.endswith("youtube-nocookie.com"):
+    elif host in {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"}:
         candidate = parse_qs(url.query).get("v", [""])[0]
         if not candidate:
             match = re.match(r"^/(?:embed|shorts|live)/([^/?]+)", url.path)
