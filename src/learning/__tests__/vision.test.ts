@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { appendHandObservation, createHandObservation, normalizeHandObservations } from '../hand-observations';
 import { DEFAULT_VISION_REGIONS, rankCardMatches, visualFeatureDistance, type CardVisualSample } from '../vision';
 
 const sample = (cardKey: string, feature: number[]): CardVisualSample => ({
@@ -28,5 +29,26 @@ describe('card visual matching', () => {
   });
   it('ignores malformed feature dimensions', () => {
     expect(rankCardMatches([0, 0], [sample('knight', [0])])).toEqual([]);
+  });
+});
+
+describe('separate hand-presence observations', () => {
+  const input = { sourceId: 'source-1', matchId: 'match-1', timestampMs: 12000, player: 'blue' as const, cardKey: 'hog-rider', fileName: 'frame-000002.jpg', observedAt: '2026-01-01T00:00:00.000Z' };
+  it('records hand presence as a separate observation, not a replay event', () => {
+    const observation = createHandObservation(input);
+    expect(observation).toMatchObject({ kind: 'hand-presence', timestampMs: 12000, cardKey: 'hog-rider' });
+    expect(observation).not.toHaveProperty('type', 'card-play');
+  });
+  it('deduplicates the same hand observation', () => {
+    const observation = createHandObservation(input);
+    expect(appendHandObservation(appendHandObservation([], observation), observation)).toHaveLength(1);
+  });
+  it('rejects invalid hand observation context', () => {
+    expect(() => createHandObservation({ ...input, matchId: ' ' })).toThrow();
+    expect(() => createHandObservation({ ...input, timestampMs: -1 })).toThrow();
+  });
+  it('loads only valid hand-presence records', () => {
+    const observation = createHandObservation(input);
+    expect(normalizeHandObservations([observation, null, { ...observation, kind: 'card-play' }])).toEqual([observation]);
   });
 });
