@@ -35,7 +35,7 @@ function findCard(label: string): Card | undefined {
 }
 
 function isOpponentUnit(detection: VisionDetection, context: VisionMatchContext): boolean {
-  if (!context.arena) return true;
+  if (!context.arena) return false;
   const centerY = detection.box.y + detection.box.height / 2;
   const relativeY = (centerY - context.arena.y) / context.arena.height;
   if (relativeY < 0 || relativeY > 1) return false;
@@ -72,7 +72,8 @@ export function visionToMatchState(
       continue;
     }
     if (detection.kind === 'card') ownHand.set(card.key, card);
-    else if (isOpponentUnit(detection, context)) opponentThreats.set(card.key, card);
+    else if (context.arena && isOpponentUnit(detection, context)) opponentThreats.set(card.key, card);
+    else ignoredDetections.push(detection);
   }
 
   const threats = [...opponentThreats.values()];
