@@ -25,6 +25,12 @@ describe('replay dataset validation', () => {
     expect(parseDataset({ schemaVersion: 1, examples: [validExample] }).examples).toHaveLength(1);
   });
 
+  it('accepts an explicitly unknown opponent elixir', () => {
+    const unknownElixir = { ...validExample, observation: { ...validExample.observation, opponentElixir: null } };
+    expect(isReplayExample(unknownElixir)).toBe(true);
+    expect(parseDataset({ schemaVersion: 1, examples: [unknownElixir] }).examples[0].observation.opponentElixir).toBeNull();
+  });
+
   it.each([
     ['negative timestamp', { timestampSeconds: -1 }],
     ['elixir above ten', { observation: { ...validExample.observation, ownElixir: 11 } }],
