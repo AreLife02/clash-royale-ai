@@ -65,3 +65,10 @@ Press **Görüntüyü analiz et** to run a single-frame inference through ONNX R
 `prepare_dataset.py` writes `classes.json` into the dataset folder. `train.py` copies the ordered class list into the training run folder next to `training-summary.json` and the exported ONNX model.
 
 This is a manual still-image test harness, not continuous video capture, OCR, or live gameplay. The ONNX export must use the documented YOLOv8 detection output contract. No model is included in the repository.
+## Live screen inference
+
+The **Ekranımı analiz et** action requests `getDisplayMedia()` directly from the user click, previews the selected display/window, and runs inference on the latest frame at a throttled ~2 FPS. The user can stop capture at any time; stopping also releases the media tracks. This path is read-only and never injects mouse or keyboard input.
+
+## Held-out evaluation
+
+Run `python vision-training/evaluate.py --model runs/clash-royale/detector/weights/best.pt --data dataset-yolo/data.yaml` after training. The script writes aggregate and per-class precision, recall, mAP50, and mAP50-95 to `evaluation-results.json`. It refuses image-level fallback splits because adjacent frames from the same match can leak between train and validation.
