@@ -5,13 +5,14 @@ import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learnin
 import type { ReplayEvent } from '../learning/types';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
-  DEFAULT_CARD_CROP, extractCardFeature, rankCardMatches,
-  type CardVisualSample, type CropRegion
+  DEFAULT_CARD_CROP, DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
+  type CardVisualSample, type CropRegion, type VisionRegionType
 } from '../learning/vision';
 
 type Frame = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
 type Prediction = { fileName: string; timestampMs: number; matches: ReturnType<typeof rankCardMatches>; error?: string };
 const STORAGE_KEY = 'clash-royale-ai.card-vision-samples.v1';
+const REGION_STORAGE_KEY = 'clash-royale-ai.card-vision-regions.v1';
 const REVIEW_STORAGE_KEY = 'clash-royale-ai.card-vision-reviews.v1';
 
 function loadSamples(): CardVisualSample[] {
@@ -48,7 +49,18 @@ export default function CardVisionLab({
 }) {
   const [samples, setSamples] = useState<CardVisualSample[]>(loadSamples);
   const [cardKey, setCardKey] = useState(cards.find(card => !card.special)?.key ?? 'knight');
-  const [region, setRegion] = useState<CropRegion>(DEFAULT_CARD_CROP);
+  const [activeRegion, setActiveRegion] = useState<VisionRegionType>('hand');
+  const [regions, setRegions] = useState<Record<VisionRegionType, CropRegion>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(REGION_STORAGE_KEY) ?? 'null');
+      return {
+        hand: { ...DEFAULT_VISION_REGIONS.hand, ...(saved?.hand ?? {}) },
+        arena: { ...DEFAULT_VISION_REGIONS.arena, ...(saved?.arena ?? {}) },
+        towers: { ...DEFAULT_VISION_REGIONS.towers, ...(saved?.towers ?? {}) }
+      };
+    } catch { return DEFAULT_VISION_REGIONS; }
+  });
+  const region = regions[activeRegion];
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [selectedCards, setSelectedCards] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<ReviewDecision[]>(loadReviewDecisions);
@@ -63,7 +75,11 @@ export default function CardVisionLab({
   function updateRegion(field: keyof CropRegion, value: string) {
     const numeric = Number(value);
     if (!Number.isFinite(numeric)) return;
-    setRegion(current => ({ ...current, [field]: Math.max(0, Math.min(1, numeric / 100)) }));
+    setRegions(current => {
+      const next = { ...current, [activeRegion]: { ...current[activeRegion], [field]: Math.max(0, Math.min(1, numeric / 100)) } };
+      localStorage.setItem(REGION_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
   }
   function saveDecision(decision: ReviewDecision) {
     const next = appendReviewDecision(decisions, decision);
@@ -102,10 +118,11 @@ export default function CardVisionLab({
     if (!selectedFrame?.dataUrl) { setMessage('Önce galeriden bir kare seç.'); return; }
     setBusy(true);
     try {
+      if (activeRegion !== 'hand') { setMessage('Kart örnekleri yalnızca Kart eli bölgesinden etiketlenir. Arena ve Kuleler alanları ayrı gözlem bölgeleri olarak ayarlanır.'); return; }
       const feature = await extractCardFeature(selectedFrame.dataUrl, region);
       const sample: CardVisualSample = {
         id: `sample-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        cardKey, feature, region, sourceFrame: selectedFrame.fileName,
+        cardKey, feature, region, regionType: activeRegion, sourceFrame: selectedFrame.fileName,
         timestampMs: selectedFrame.timestampMs, createdAt: new Date().toISOString()
       };
       const next = [...samples, sample].slice(-300);
@@ -118,7 +135,8 @@ export default function CardVisionLab({
   }
   async function analyzeFrames() {
     const usable = frames.filter(frame => frame.dataUrl);
-    if (!samples.length) { setMessage('Önce en az bir kart için etiketli örnek eklemelisin.'); return; }
+    const handSamples = samples.filter(sample => !sample.regionType || sample.regionType === 'hand');
+    if (!handSamples.length) { setMessage('Kart eli bölgesi için önce en az bir etiketli kart örneği eklemelisin.'); return; }
     if (!usable.length) { setMessage('Analiz edilecek yüklenmiş kare yok.'); return; }
     setBusy(true);
     setPredictions([]);
@@ -128,7 +146,7 @@ export default function CardVisionLab({
       for (const frame of usable) {
         try {
           const feature = await extractCardFeature(frame.dataUrl!, region);
-          results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, matches: rankCardMatches(feature, samples, 3) });
+          results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, matches: rankCardMatches(feature, handSamples, 3) });
         } catch (error) {
           results.push({ fileName: frame.fileName, timestampMs: frame.timestampMs, matches: [], error: String(error) });
         }
@@ -177,6 +195,11 @@ export default function CardVisionLab({
       </div>
       <p className="vision-disclaimer">Bu sürüm eğitilmiş bir kart tanıyıcı değildir. RGB benzerliği hesaplar; skor olasılık değildir. Eşleşme, kartın gerçekten oynandığını kanıtlamaz. Her kareyi insan incelemelidir.</p>
       <div className="vision-controls">
+        <label>Görüntü bölgesi
+          <select value={activeRegion} onChange={event => setActiveRegion(event.target.value as VisionRegionType)}>
+            {(['hand', 'arena', 'towers'] as const).map(key => <option value={key} key={key}>{VISION_REGION_LABELS[key]}</option>)}
+          </select>
+        </label>
         <label>Kart etiketi
           <select value={cardKey} onChange={event => setCardKey(event.target.value)}>
             {availableCards.map(card => <option value={card.key} key={card.key}>{card.name}</option>)}
@@ -191,8 +214,9 @@ export default function CardVisionLab({
           ))}
         </div>
       </div>
+      <p className="vision-region-hint">{activeRegion === 'hand' ? 'Kart örnekleri bu alandan alınır ve yalnızca aynı alanın örnekleriyle karşılaştırılır.' : activeRegion === 'arena' ? 'Arena kırpımı ayrı ayarlanır; bu sürüm arena olaylarını henüz otomatik sınıflandırmaz.' : 'Kule kırpımı ayrı ayarlanır; bu sürüm kule canını henüz okumaz.'}</p>
       <div className="vision-actions">
-        <button type="button" onClick={saveLabelledSample} disabled={busy || !selectedFrame?.dataUrl}>Seçili kareyi bu kart olarak etiketle</button>
+        <button type="button" onClick={saveLabelledSample} disabled={busy || !selectedFrame?.dataUrl || activeRegion !== 'hand'}>Seçili kareyi bu kart olarak etiketle</button>
         <button type="button" onClick={analyzeFrames} disabled={busy || !frames.some(frame => frame.dataUrl)}>Yüklü kareleri karşılaştır</button>
       </div>
       {message && <p className="vision-message">{message}</p>}
@@ -204,7 +228,7 @@ export default function CardVisionLab({
           ))}</div>
           <button type="button" className="vision-clear" onClick={() => { setSamples([]); localStorage.removeItem(STORAGE_KEY); setPredictions([]); setMessage('Tüm görsel örnekler silindi.'); }}>Örnekleri temizle</button>
           <div className="vision-sample-list">{samples.map(sample => (
-            <div key={sample.id}><span>{cards.find(card => card.key === sample.cardKey)?.name ?? sample.cardKey} · {timestampLabel(sample.timestampMs)}</span><button type="button" onClick={() => deleteSample(sample.id)}>Sil</button></div>
+            <div key={sample.id}><span>{cards.find(card => card.key === sample.cardKey)?.name ?? sample.cardKey} · {timestampLabel(sample.timestampMs)} · {VISION_REGION_LABELS[sample.regionType ?? 'hand']}</span><button type="button" onClick={() => deleteSample(sample.id)}>Sil</button></div>
           ))}</div>
         </div>
       )}
