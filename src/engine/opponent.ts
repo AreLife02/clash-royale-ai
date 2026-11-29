@@ -56,7 +56,8 @@ export function trackOpponent(plays: readonly string[]): OpponentTracking {
 
   const queue = plays.length >= HAND_SIZE ? plays.slice(-HAND_SIZE) : null;
   const inQueue = new Set(queue ?? []);
-  const possiblyInHand = seen.map(s => s.key).filter(k => !inQueue.has(k));
+  // Before four plays, every seen card is still cycling back and cannot be in hand.
+  const possiblyInHand = plays.length < HAND_SIZE ? [] : seen.map(s => s.key).filter(k => !inQueue.has(k));
   const knownHand = seen.length === DECK_SIZE && queue ? possiblyInHand : null;
 
   return {
