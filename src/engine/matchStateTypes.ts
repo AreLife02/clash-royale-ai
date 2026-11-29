@@ -26,7 +26,10 @@ export type MatchObservation = {
   ownElixir?: number;
   opponentElixir?: number | null;
   ownHand?: string[] | null;
+  ownPlayedCards?: string[];
   opponentPlayedCards?: string[];
+  /** Cards confirmed as belonging to the opponent's deck, even if not yet played. */
+  opponentKnownCards?: string[];
   towers?: TowerObservation[];
   units?: UnitObservation[];
   phase?: MatchPhase;
@@ -46,7 +49,9 @@ export type MatchSnapshot = {
   ownElixir: TrackedValue<number>;
   opponentElixir: TrackedValue<number>;
   ownHand: TrackedValue<string[]>;
+  ownPlayedCards: string[];
   opponentPlayedCards: string[];
+  opponentKnownCards: string[];
   opponentUnseenDeckSlots: number;
   towers: Record<TowerSide, TrackedValue<{ hp: number; maxHp: number }>>;
   units: TrackedUnit[];
