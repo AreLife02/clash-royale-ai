@@ -157,3 +157,13 @@ Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik haml
 - Testler: `src/control/gameControl.test.ts`.
 
 **Sınır:** Bu aşama otomatik oynama özelliği değildir. Güvenilir ekran/kart/iksir algılama ve ayrı bir test ortamında doğrulanmış kontrol adaptörü olmadan gerçek maça hamle gönderilmez.
+
+## ONNX görüntü modeli testi
+
+- `vision-training/prepare_dataset.py` COCO verisini YOLO biçimine dönüştürür ve sınıf sırasını `classes.json` olarak kaydeder.
+- `vision-training/train.py` eğitilen `best.pt` dosyasını ONNX'e aktarır; aynı eğitim klasörüne `classes.json` ve `training-summary.json` yazar.
+- Masaüstü uygulamasındaki **Model testi** sekmesinde `.onnx`, eşleşen `classes.json` ve yerel maç ekran görüntüsü seçilerek tek kare algılama denenebilir.
+- İlk kullanımda ONNX Runtime Web 1.22.0 ve WASM dosyaları jsDelivr üzerinden yüklenir; model ve ekran görüntüsü yerel olarak okunur.
+- Model sınıfları `card_`, `unit_`, `tower_` veya `elixir_` önekiyle adlandırılmalıdır. Örnek: `unit_hog_rider`.
+
+**Sınırlar:** Depoda eğitilmiş ONNX ağırlığı yoktur. Model testi yalnızca seçilen tek görüntü üzerinde çalışır; video akışı, otomatik OCR, canlı oyun yakalama ve oyun girdisi gönderme henüz bağlı değildir.
