@@ -71,6 +71,7 @@ export function isAnnotatedFrame(value: unknown): value is AnnotatedFrame {
     || typeof frame.fileName !== 'string' || !frame.fileName.trim()
     || !finite(frame.width) || frame.width <= 0
     || !finite(frame.height) || frame.height <= 0
+    || (frame.videoId !== undefined && (typeof frame.videoId !== 'string' || !frame.videoId.trim()))
     || !Array.isArray(frame.annotations) || frame.annotations.length > 500) return false;
   if (!frame.annotations.every(isNormalizedAnnotation)) return false;
   const ids = frame.annotations.map(annotation => annotation.id);
