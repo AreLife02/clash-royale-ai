@@ -1,7 +1,9 @@
 
 import { useMemo, useState } from 'react';
 import { cards, cardsByKey } from '../data/catalog';
-import { recommend } from '../engine/recommend';
+import { recommendWithExamples } from '../engine/recommend';
+import { loadDataset } from '../learning/dataset';
+import type { ReplayExample } from '../learning/types';
 import ReplayLab from './ReplayLab';
 import type { Card, MatchState } from '../engine/types';
 
@@ -21,6 +23,7 @@ export default function App() {
   const [deck, setDeck] = useState<string[]>(DEFAULT_DECK);
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'strategy' | 'replay'>('strategy');
+  const [trainingExamples, setTrainingExamples] = useState<ReplayExample[]>(() => loadDataset().examples);
 
   const [hand, setHand] = useState([
     'knight',
@@ -47,7 +50,7 @@ export default function App() {
     pressure
   }), [ownElixir, opponentElixir, pressure, phase, hand, deckCards]);
 
-  const suggestions = useMemo(() => recommend(state), [state]);
+  const suggestions = useMemo(() => recommendWithExamples(state, trainingExamples), [state, trainingExamples]);
 
   const visibleCards = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('tr');
@@ -212,7 +215,7 @@ export default function App() {
             <p>Seçili el kartı: {hand.length}/4</p>
           </div>
         </section>
-      </div> : <ReplayLab />}
+      </div> : <ReplayLab onExamplesChange={setTrainingExamples} />}
 
       <footer>
         Clash Royale AI · Bağımsız strateji analiz aracı · Hesap otomasyonu içermez
