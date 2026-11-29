@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 
@@ -28,7 +29,8 @@ def audit(coco_path: Path, images_dir: Path, expected: list[str], minimum: int) 
     if len(image_ids) != len(images):
         raise ValueError("Duplicate COCO image IDs detected")
     counts: Counter[str] = Counter()
-    image_counts: Counter[str] = Counter()
+    class_image_ids: dict[str, set[int]] = defaultdict(set)
+    images_by_id = {image["id"]: image for image in images}
     by_match: dict[str, int] = defaultdict(int)
     hashes: dict[str, list[str]] = defaultdict(list)
     missing_files: list[str] = []
@@ -51,11 +53,13 @@ def audit(coco_path: Path, images_dir: Path, expected: list[str], minimum: int) 
             raise ValueError(f"Annotation references unknown image id: {image_id}")
         category = categories.get(annotation.get("category_id"), "unknown")
         label = (annotation.get("attributes") or {}).get("label") or category
-        key = f"{category}_{str(label).strip().lower().replace(' ', '_')}"
+        normalized_label = re.sub(r"[^a-z0-9]+", "_", str(label).strip().lower()).strip("_") or "object"
+        normalized_category = re.sub(r"[^a-z0-9]+", "_", str(category).strip().lower()).strip("_") or "object"
+        key = f"{normalized_category}_{normalized_label}"
         counts[key] += 1
-        image_counts[key] += 1
+        class_image_ids[key].add(image_id)
         bbox = annotation.get("bbox")
-        image = next(item for item in images if item["id"] == image_id)
+        image = images_by_id[image_id]
         if (not isinstance(bbox, list) or len(bbox) != 4
                 or any(not isinstance(value, (int, float)) for value in bbox)
                 or bbox[0] < 0 or bbox[1] < 0 or bbox[2] <= 0 or bbox[3] <= 0
@@ -83,7 +87,9 @@ def audit(coco_path: Path, images_dir: Path, expected: list[str], minimum: int) 
     return {
         "images": len(images), "annotations": len(annotations),
         "matches": len(by_match), "frames_per_match": dict(sorted(by_match.items())),
-        "classes": dict(sorted(counts.items())), "expected_classes_missing": missing_classes,
+        "classes": dict(sorted(counts.items())),
+        "class_image_counts": {name: len(ids) for name, ids in sorted(class_image_ids.items())},
+        "expected_classes_missing": missing_classes,
         "classes_below_minimum": underrepresented,
         "duplicate_file_groups": duplicate_groups, "missing_files": missing_files,
         "images_without_video_id": missing_group, "invalid_boxes": invalid_boxes,
