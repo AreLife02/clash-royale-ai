@@ -33,11 +33,12 @@ describe('vision annotation dataset', () => {
   });
 
   it('keeps stable categories and unique annotation ids across frames', () => {
-    const second = { ...frame, id: 'frame-2', fileName: 'frame-2.jpg' };
+    const second = { ...frame, id: 'frame-2', fileName: 'frame-2.jpg', videoId: 'match-2' };
     const dataset = createCocoDataset([frame, second]);
     expect(dataset.categories.map(category => category.name)).toEqual(['card', 'unit', 'tower', 'elixir']);
     expect(dataset.annotations.map(annotation => annotation.id)).toEqual([1, 2, 3, 4]);
     expect(dataset.annotations.map(annotation => annotation.image_id)).toEqual([1, 1, 2, 2]);
+    expect(dataset.images[1].video_id).toBe('match-2');
   });
 
   it('rejects duplicate frame ids and malformed frames', () => {
