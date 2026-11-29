@@ -144,3 +144,16 @@ Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik haml
 - Replay Lab bu zincir ölçümlerini gösterir.
 - **Sınır:** Sonraki gözlemler kayıtlı replay'den alındığı için AI'ın seçtiği hamlenin oyun dünyasını değiştirdiği varsayılmaz. Bu bir sıralı karar testi; gerçek Clash Royale fizik simülatörü değildir.
 - Testler: `src/learning/decisionChain.test.ts`.
+
+
+## Aşama 7 — güvenli oyun kontrolü sınırı
+
+- `src/control/gameControl.ts`, gelecekteki oyun giriş adaptörüne geçmeden önce hamleleri doğrulayan bağımsız bir güvenlik kapısı sağlar.
+- Hamle göndermek için kontrolün açıkça etkinleştirilmiş ve acil durdurmanın kapalı olması gerekir.
+- Son gözlem 1,5 saniyeden eskiyse, zaman damgası geçersiz/gelecekteyse veya gözlem/hamle güveni %80'in altındaysa hamle reddedilir.
+- Kartın doğrulanmış elde bulunması, iksirinin yeterli olması ve yerleşim koordinatlarının arena sınırlarında kalması zorunludur.
+- Reddedilen hamle hiçbir işlem yapılmadan durdurulmalıdır.
+- `GameInputAdapter` yalnızca gelecekteki adaptör için arayüz sözleşmesidir; bu aşamada Windows fare/klavye girdisi veya canlı oyun bağlantısı uygulanmamıştır.
+- Testler: `src/control/gameControl.test.ts`.
+
+**Sınır:** Bu aşama otomatik oynama özelliği değildir. Güvenilir ekran/kart/iksir algılama ve ayrı bir test ortamında doğrulanmış kontrol adaptörü olmadan gerçek maça hamle gönderilmez.
