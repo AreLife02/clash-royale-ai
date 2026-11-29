@@ -51,7 +51,7 @@ def _split_groups(images: list[dict], val_ratio: float, seed: int, group_field: 
     randomizer = random.Random(seed)
     items = list(groups.items())
     randomizer.shuffle(items)
-    items.sort(key=lambda item: len(item[1]), reverse=True)
+    items.sort(key=lambda item: len(item[1]))
     target = len(images) * val_ratio
     validation: set[int] = set()
     validation_groups = 0
