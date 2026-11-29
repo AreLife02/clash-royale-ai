@@ -2,7 +2,8 @@ export type MatchPhase = 'single' | 'double' | 'triple' | 'overtime';
 
 export type ReplayObservation = {
   ownElixir: number;
-  opponentElixir: number;
+  /** Null means the opponent's elixir was not verified in this frame. */
+  opponentElixir: number | null;
   phase: MatchPhase;
   /** Cards the annotator has confirmed are visible in the opponent's deck. */
   opponentCards: string[];
