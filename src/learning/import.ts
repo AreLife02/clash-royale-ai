@@ -7,7 +7,7 @@ export function importReplayEvents(json: string, knownSourceIds: Set<string>): R
   if (!Array.isArray(parsed)) return { events: [], errors: ['İçe aktarılan veri bir olay dizisi olmalı.'], warnings: [] };
   const events = parsed as ReplayEvent[];
   const errors = validateReplayEvents(events, knownSourceIds);
-  const warnings = events.some(event => event.annotation === 'machine-proposed')
+  const warnings = events.some(event => event && event.annotation === 'machine-proposed')
     ? ['Makine tarafından önerilen olaylar insan tarafından doğrulanmadan eğitim örneği sayılmamalı.'] : [];
   return { events: errors.length ? [] : events, errors, warnings };
 }
