@@ -97,9 +97,10 @@ export default function VisionModelLab() {
       setStreamError('Bu ortam ekran paylaşımını desteklemiyor.'); return;
     }
     let pendingStream: MediaStream | null = null;
+    let capturePromise: Promise<MediaStream> | null = null;
     try {
       // Request capture synchronously inside the click gesture before awaiting model loading.
-      const capturePromise = navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false });
+      capturePromise = navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false });
       setBusy(true); setStreamError('');
       const detector = await ensureDetector();
       const stream = await capturePromise;
@@ -132,6 +133,7 @@ export default function VisionModelLab() {
       frameLoopRef.current = requestAnimationFrame(tick);
     } catch (error) {
       pendingStream?.getTracks().forEach(track => track.stop());
+      void capturePromise?.then(stream => stream.getTracks().forEach(track => track.stop())).catch(() => undefined);
       stopScreenAnalysis();
       setStreamError(error instanceof Error ? error.message : 'Ekran paylaşımı başlatılamadı.');
     } finally { setBusy(false); }
