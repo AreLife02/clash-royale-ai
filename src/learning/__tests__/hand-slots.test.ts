@@ -92,7 +92,7 @@ describe('four-slot hand tracking', () => {
   it('accepts exact minimum width and height despite floating-point representation', () => {
     const slots = splitHandRegionIntoSlots({ x: 0.35, y: 0.72, width: 0.04, height: 0.01 });
     expect(slots).toHaveLength(4);
-    expect(slots.every(slot => slot.region.width).every(Boolean)).toBe(true);
+    expect(slots.every(slot => slot.region.width >= 0.01)).toBe(true);
     expect(slots[0].region.width).toBeCloseTo(0.01, 10);
     expect(normalizeHandRegion({ x: 0.35, y: 0.72, width: 0.039, height: 0.01 })).toBeNull();
     expect(normalizeHandRegion({ x: 0.35, y: 0.72, width: 0.04, height: 0.009 })).toBeNull();
