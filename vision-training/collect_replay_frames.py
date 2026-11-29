@@ -118,6 +118,7 @@ def extract_file(video_path: Path, output: Path, video_id: str, source: str,
     target_dir = output / "frames" / video_id
     target_dir.mkdir(parents=True, exist_ok=True)
     images: list[dict] = []
+    saved_frames: list[tuple[Path, float]] = []
     last_hash = None
     last_kept_at = -min_dedupe_seconds
     read_index = 0
@@ -137,11 +138,12 @@ def extract_file(video_path: Path, output: Path, video_id: str, source: str,
         if too_close:
             duplicates += 1
         else:
-            filename = f"frame_{read_index:09d}_{timestamp:08.2f}s.jpg"
+            filename = f"{video_id}_frame_{read_index:09d}_{timestamp:08.2f}s.jpg"
             destination = target_dir / filename
             if not cv2.imwrite(str(destination), frame, [cv2.IMWRITE_JPEG_QUALITY, 94]):
                 raise RuntimeError(f"Kare yazılamadı: {destination}")
             height, width = frame.shape[:2]
+            saved_frames.append((destination, timestamp))
             images.append({
                 "id": 0,
                 "file_name": f"{video_id}/{filename}",
@@ -155,11 +157,31 @@ def extract_file(video_path: Path, output: Path, video_id: str, source: str,
             last_kept_at = timestamp
         read_index += step
     capture.release()
+    contact_sheet = target_dir / "contact-sheet.jpg"
+    columns, cell_width, cell_height = 4, 320, 220
+    rows = (len(saved_frames) + columns - 1) // columns
+    if rows:
+        sheet = __import__("numpy").full((rows * cell_height, columns * cell_width, 3), 24, dtype="uint8")
+        for index, (frame_path, timestamp) in enumerate(saved_frames):
+            thumbnail = cv2.imread(str(frame_path))
+            if thumbnail is None:
+                continue
+            height, width = thumbnail.shape[:2]
+            scale = min((cell_width - 12) / width, (cell_height - 34) / height)
+            resized = cv2.resize(thumbnail, (max(1, int(width * scale)), max(1, int(height * scale))))
+            x = (index % columns) * cell_width + (cell_width - resized.shape[1]) // 2
+            y = (index // columns) * cell_height + 4
+            sheet[y:y + resized.shape[0], x:x + resized.shape[1]] = resized
+            cv2.putText(sheet, f"{timestamp:.1f}s", ((index % columns) * cell_width + 8,
+                        (index // columns + 1) * cell_height - 8), cv2.FONT_HERSHEY_SIMPLEX,
+                        0.55, (245, 245, 245), 1, cv2.LINE_AA)
+        cv2.imwrite(str(contact_sheet), sheet, [cv2.IMWRITE_JPEG_QUALITY, 88])
     stats = {
         "video_id": video_id, "source": source, "duration_seconds": round(duration, 3),
         "fps": round(fps, 3), "sample_interval_seconds": interval,
         "sampled_frames": sampled, "kept_frames": len(images),
         "near_duplicates_skipped": duplicates, "frames_dir": str(target_dir),
+        "contact_sheet": str(contact_sheet) if rows else None,
     }
     return images, stats
 
