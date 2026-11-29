@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cards } from '../data/catalog';
-import { emptyDataset, loadDataset, parseDataset, saveDataset } from '../learning/dataset';
+import { emptyDataset, loadDataset, mergeExamples, parseDataset, saveDataset } from '../learning/dataset';
 import { predictFromExamples } from '../learning/imitation';
 import { clearFrameAssets, deleteFrameAsset, loadFrameAsset, saveFrameAsset } from '../learning/frameStore';
 import { visionCapability } from '../learning/vision';
@@ -201,8 +201,9 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     if (!file) return;
     try {
       const parsed = parseDataset(JSON.parse(await file.text()));
-      setDataset(current => ({ ...current, examples: [...current.examples, ...parsed.examples] }));
-      setMessage(`${parsed.examples.length} örnek içe aktarıldı.`);
+      const merged = mergeExamples(dataset.examples, parsed.examples);
+      setDataset(current => ({ ...current, examples: mergeExamples(current.examples, parsed.examples).examples }));
+      setMessage(`${merged.added} yeni örnek içe aktarıldı.${merged.skipped ? ` ${merged.skipped} yinelenen örnek atlandı.` : ''}`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Dosya içe aktarılamadı.');
     }
