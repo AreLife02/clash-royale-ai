@@ -4,7 +4,7 @@ import { replaySources } from '../learning/sources';
 import { createReviewFrameKey, createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
 import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
-import { findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
+import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
@@ -88,6 +88,15 @@ export default function CardVisionLab({
     setBusy(false);
     setMessage('');
   }, [analysisScopeKey]);
+  useEffect(() => {
+    analysisRunRef.current += 1;
+    setPredictions([]);
+    setTemporalCandidates([]);
+    setSlotCandidates([]);
+    setSelectedCards({});
+    setBusy(false);
+    setMessage('Kart eli görüntü alanı değişti; eski analiz sonuçları temizlendi.');
+  }, [regions.hand]);
   const availableCards = useMemo(() => cards.filter(card => !card.special), []);
 
   function updateRegion(field: keyof CropRegion, value: string) {
@@ -208,7 +217,7 @@ export default function CardVisionLab({
   }
   function reviewKey(prediction: Prediction): string { return createReviewFrameKey({ videoId: videoSessionKey, sourceId, matchId, player, timestampMs: prediction.timestampMs, fileName: prediction.fileName }); }
   function suggestedCardKey(prediction: Prediction): string | undefined {
-    return prediction.slotMatches?.flatMap(slot => slot.matches)[0]?.cardKey ?? prediction.matches[0]?.cardKey;
+    return bestSlotMatch(prediction.slotMatches ?? [], prediction.matches)?.cardKey;
   }
   function rejectAsNotCard(prediction: Prediction) {
     saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? suggestedCardKey(prediction), updatedAt: new Date().toISOString() });
@@ -303,7 +312,8 @@ export default function CardVisionLab({
           {slotCandidates.length ? (
             <ol>
               {slotCandidates.map((candidate, index) => {
-                const slotRegion = splitHandRegionIntoSlots(regions.hand)[candidate.slotIndex].region;
+                const slotRegion = splitHandRegionIntoSlots(regions.hand)[candidate.slotIndex]?.region;
+                if (!slotRegion) return null;
                 const slotSamples = samples.filter(sample => (!sample.regionType || sample.regionType === 'hand') && matchesHandSlotSample(sample, candidate.slotIndex, slotRegion));
                 const matches = rankCardMatches(candidate.afterFeature, slotSamples, 3);
                 return (

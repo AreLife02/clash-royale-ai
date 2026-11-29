@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, normalizeHandRegion, sameCropRegion, splitHandRegionIntoSlots, type HandSlotFeature } from '../hand-slots';
+import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, normalizeHandRegion, sameCropRegion, splitHandRegionIntoSlots, type HandSlotFeature } from '../hand-slots';
 
 const frame = (slotIndex: 0 | 1 | 2 | 3, fileName: string, timestampMs: number, feature: number[]): HandSlotFeature => ({
   slotIndex, fileName, timestampMs, feature
@@ -87,6 +87,24 @@ describe('four-slot hand tracking', () => {
     expect(matchesHandSlotSample({ ...slotSample, slotIndex: 1 }, 0, firstSlot)).toBe(false);
     const legacyOffscreen = { region: { x: 0.7, y: 0.72, width: 0.6, height: 0.22 }, slotIndex: undefined };
     expect(matchesWholeHandSample(legacyOffscreen, { x: 0.7, y: 0.72, width: 0.3, height: 0.22 })).toBe(true);
+  });
+
+  it('accepts exact minimum width and height despite floating-point representation', () => {
+    const slots = splitHandRegionIntoSlots({ x: 0.35, y: 0.72, width: 0.04, height: 0.01 });
+    expect(slots).toHaveLength(4);
+    expect(slots.every(slot => slot.region.width).every(Boolean)).toBe(true);
+    expect(slots[0].region.width).toBeCloseTo(0.01, 10);
+    expect(normalizeHandRegion({ x: 0.35, y: 0.72, width: 0.039, height: 0.01 })).toBeNull();
+    expect(normalizeHandRegion({ x: 0.35, y: 0.72, width: 0.04, height: 0.009 })).toBeNull();
+  });
+
+  it('invalidates crop-independent match ordering by choosing the strongest slot leader', () => {
+    const selected = bestSlotMatch([
+      { slotIndex: 0, matches: [{ cardKey: 'knight', distance: 0.45 }] },
+      { slotIndex: 2, matches: [{ cardKey: 'archers', distance: 0.02 }] }
+    ]);
+    expect(selected?.cardKey).toBe('archers');
+    expect(bestSlotMatch([], [{ cardKey: 'legacy', distance: 0.3 }])?.cardKey).toBe('legacy');
   });
 
   it('marks every visual change as uncertain rather than a verified play', () => {
