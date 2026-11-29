@@ -341,14 +341,14 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
         <h3>5. Farklı maçlarla çevrimdışı değerlendirme</h3>
         <p className="muted">Her karar, yalnızca başka videolardan gelen örneklerle karşılaştırılır. Aynı videodaki komşu kareler eğitim tarafına sızdırılmaz.</p>
         <div className="capability-list">
-          <span>Toplam etiketli karar <b>{evaluation.totalExamples{'}'}</b></span>
-          <span>Bağımsız test kararı <b>{evaluation.evaluatedExamples{'}'}</b></span>
-          <span>Öğrenilmiş model kapsaması <b>{Math.round(evaluation.learnedCoverage * 100)}%{'}</b></span>
-          <span>Öğrenilmiş Top-1 doğruluğu <b>{evaluation.learnedTop1Accuracy === null ? '—' : Math.round(evaluation.learnedTop1Accuracy * 100) + '%'}{'}</b></span>
-          <span>Sezgisel Top-1 doğruluğu <b>{evaluation.heuristicTop1Accuracy === null ? '—' : Math.round(evaluation.heuristicTop1Accuracy * 100) + '%'}{'}</b></span>
-          <span>Sezgisel Top-3 kapsaması <b>{evaluation.heuristicTop3Accuracy === null ? '—' : Math.round(evaluation.heuristicTop3Accuracy * 100) + '%'}{'}</b></span>
-          <span>Ortalama yerleşim hatası <b>{evaluation.meanPlacementError === null ? '—' : evaluation.meanPlacementError.toFixed(1) + ' puan'}{'}</b></span>
-          <span>Bağımsız eğitim örneği olmayan / geçersiz <b>{evaluation.skippedWithoutOtherVideo{'}'}</b></span>
+          <span>Toplam etiketli karar <b>{evaluation.totalExamples}</b></span>
+          <span>Bağımsız test kararı <b>{evaluation.evaluatedExamples}</b></span>
+          <span>Öğrenilmiş model kapsaması <b>{Math.round(evaluation.learnedCoverage * 100)}%</b></span>
+          <span>Öğrenilmiş Top-1 doğruluğu <b>{evaluation.learnedTop1Accuracy === null ? '—' : Math.round(evaluation.learnedTop1Accuracy * 100) + '%'}</b></span>
+          <span>Sezgisel Top-1 doğruluğu <b>{evaluation.heuristicTop1Accuracy === null ? '—' : Math.round(evaluation.heuristicTop1Accuracy * 100) + '%'}</b></span>
+          <span>Sezgisel Top-3 kapsaması <b>{evaluation.heuristicTop3Accuracy === null ? '—' : Math.round(evaluation.heuristicTop3Accuracy * 100) + '%'}</b></span>
+          <span>Ortalama yerleşim hatası <b>{evaluation.meanPlacementError === null ? '—' : evaluation.meanPlacementError.toFixed(1) + ' puan'}</b></span>
+          <span>Bağımsız eğitim örneği olmayan / geçersiz <b>{evaluation.skippedWithoutOtherVideo}</b></span>
         </div>
         <p className="muted tiny">Ölçümler kazanma oranı değildir. Gerçek oyun fiziği ve rakip tepkileri simüle edilmez.</p>
       </article>
