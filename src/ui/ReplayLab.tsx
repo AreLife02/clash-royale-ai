@@ -10,6 +10,7 @@ import YouTubeReplayPlayer from './YouTubeReplayPlayer';
 import { extractYouTubeVideoId } from './youtube';
 import VisionAnnotator from './VisionAnnotator';
 import MatchStatePanel from './MatchStatePanel';
+import ReplayStrategyPanel from './ReplayStrategyPanel';
 
 type CapturedFrame = { id: string; seconds: number; imageUrl?: string };
 
@@ -37,6 +38,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
   const [x, setX] = useState(50);
   const [y, setY] = useState(50);
   const [opponentCardsText, setOpponentCardsText] = useState('');
+  const [opponentPlayedCardsText, setOpponentPlayedCardsText] = useState('');
   const [ownHandText, setOwnHandText] = useState('');
   const [notes, setNotes] = useState('');
   const [message, setMessage] = useState('');
@@ -84,8 +86,9 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     opponentElixir,
     phase,
     opponentCards: splitKeys(opponentCardsText),
+    opponentPlayedCards: splitKeys(opponentPlayedCardsText),
     ownHand: splitKeys(ownHandText)
-  }), [ownElixir, opponentElixir, phase, opponentCardsText, ownHandText]);
+  }), [ownElixir, opponentElixir, phase, opponentCardsText, opponentPlayedCardsText, ownHandText]);
   const learned = useMemo(() => predictFromExamples(observation, dataset.examples), [observation, dataset.examples]);
   const selectedCard = cards.find(card => card.key === cardKey);
 
@@ -285,7 +288,8 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
           <label>Rakip iksiri<select value={opponentElixir === null ? '' : String(opponentElixir)} onChange={event => setOpponentElixir(event.target.value === '' ? null : Number(event.target.value))}><option value="">Bilinmiyor</option>{Array.from({ length: 11 }, (_, value) => <option key={value} value={value}>{value}</option>)}</select></label>
           <label>Maç aşaması<select value={phase} onChange={event => setPhase(event.target.value as MatchPhase)}>{Object.entries(phaseLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <label>Oynanan kart<select value={cardKey} onChange={event => setCardKey(event.target.value)}>{cards.filter(card => !card.special).map(card => <option key={card.key} value={card.key}>{card.name} · {card.elixir} iksir</option>)}</select></label>
-          <label>Rakibin görülen kartları (virgülle ayır)<input value={opponentCardsText} onChange={event => setOpponentCardsText(event.target.value)} placeholder="hog-rider, fireball, log" /></label>
+          <label>Rakibin bilinen deste kartları<input value={opponentCardsText} onChange={event => setOpponentCardsText(event.target.value)} placeholder="hog-rider, fireball, log" /></label>
+          <label>Rakibin oynadığı kart geçmişi (eskiden yeniye)<input value={opponentPlayedCardsText} onChange={event => setOpponentPlayedCardsText(event.target.value)} placeholder="hog-rider, fireball, ice-spirit, cannon" /></label>
           <label>Elindeki kartlar (virgülle ayır)<input value={ownHandText} onChange={event => setOwnHandText(event.target.value)} placeholder="knight, archers, fireball, giant" /></label>
           <div className="placement-label"><strong>Yerleşim koordinatı</strong><span>X {x}% · Y {y}%</span></div>
           <label>X<input type="range" min="0" max="100" value={x} onChange={event => setX(Number(event.target.value))} /></label>
@@ -328,6 +332,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
         title="Bu videonun kronolojik maç durumu"
         description={activeVideoName ? `${activeVideoName} · yalnızca doğrulanmış etiketler ve kaydedilmiş hamleler` : 'Önce bir video yükle ve karar anlarını etiketle'}
       />
+      <ReplayStrategyPanel observations={replayObservations} examples={activeVideoExamples} />
 
       <article className="replay-panel examples-panel">
         <div className="examples-header"><h3>5. Eğitim veri kümesi</h3><button onClick={async () => { if (confirm('Tüm etiketli kararları ve kayıtlı kareleri silmek istiyor musun?')) { try { await clearFrameAssets(); } catch { /* Clear metadata even if the asset store is unavailable. */ } setFrames([]); restoredAssetIdsRef.current.clear(); setDataset(emptyDataset()); } }}>Veri kümesini temizle</button></div>
