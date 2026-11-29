@@ -1,7 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { hashVideoFile } from './video-identity';
 import { promisify } from 'node:util';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -11,17 +10,6 @@ const MAX_FRAMES = 180;
 const FRAME_INTERVAL_SECONDS = 10;
 const SESSION_ID = /^\d+$/;
 const FRAME_NAME = /^frame-\d{6}\.jpg$/;
-
-async function hashVideoFile(filePath: string): Promise<string> {
-  const hash = createHash('sha256');
-  await new Promise<void>((resolve, reject) => {
-    const stream = createReadStream(filePath);
-    stream.on('data', chunk => hash.update(chunk));
-    stream.on('error', reject);
-    stream.on('end', resolve);
-  });
-  return hash.digest('hex');
-}
 
 async function selectAndExtractFrames() {
   const selection = await dialog.showOpenDialog({
