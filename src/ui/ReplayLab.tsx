@@ -50,10 +50,10 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
       const saved = dataset.examples.filter(example => example.frameAssetId && !restoredAssetIdsRef.current.has(example.frameAssetId));
       const restored = await Promise.all(saved.map(async example => {
         const assetId = example.frameAssetId!;
-        restoredAssetIdsRef.current.add(assetId);
         try {
           const blob = await loadFrameAsset(assetId);
-          if (!blob) return null;
+          if (!blob || cancelled) return null;
+          restoredAssetIdsRef.current.add(assetId);
           return { id: assetId, seconds: example.timestampSeconds, imageUrl: URL.createObjectURL(blob) } satisfies CapturedFrame;
         } catch {
           return null;
