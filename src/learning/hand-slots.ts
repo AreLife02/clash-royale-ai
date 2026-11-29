@@ -1,4 +1,4 @@
-import { visualFeatureDistance, type CropRegion } from './vision';
+import { visualFeatureDistance, type CardVisualSample, type CropRegion } from './vision';
 
 export const HAND_SLOT_COUNT = 4;
 export type HandSlotIndex = 0 | 1 | 2 | 3;
@@ -28,17 +28,42 @@ export type HandSlotTrackingOptions = {
   maxGapMs?: number;
 };
 
-/** Splits the configured hand crop into four equal, left-to-right card slots. */
+/** Clips the configured hand crop to visible image bounds before splitting. */
+export function normalizeHandRegion(region: CropRegion): CropRegion | null {
+  if (![region.x, region.y, region.width, region.height].every(Number.isFinite) ||
+      region.width <= 0 || region.height <= 0) return null;
+  const x = Math.max(0, Math.min(1, region.x));
+  const y = Math.max(0, Math.min(1, region.y));
+  const right = Math.max(x, Math.min(1, region.x + region.width));
+  const bottom = Math.max(y, Math.min(1, region.y + region.height));
+  const normalized = { x, y, width: right - x, height: bottom - y };
+  // extractCardFeature enforces a 1% minimum crop. Four slots need at least 4% total width.
+  return normalized.width >= 0.04 && normalized.height >= 0.01 ? normalized : null;
+}
+
+/** Splits the visible portion of the configured hand crop into four distinct slots. */
 export function splitHandRegionIntoSlots(region: CropRegion): Array<{ slotIndex: HandSlotIndex; region: CropRegion }> {
+  const visible = normalizeHandRegion(region);
+  if (!visible) return [];
   return Array.from({ length: HAND_SLOT_COUNT }, (_, index) => ({
     slotIndex: index as HandSlotIndex,
     region: {
-      x: region.x + (region.width * index) / HAND_SLOT_COUNT,
-      y: region.y,
-      width: region.width / HAND_SLOT_COUNT,
-      height: region.height
+      x: visible.x + (visible.width * index) / HAND_SLOT_COUNT,
+      y: visible.y,
+      width: visible.width / HAND_SLOT_COUNT,
+      height: visible.height
     }
   }));
+}
+
+/** Unmarked records are legacy whole-hand samples; slot samples require explicit provenance. */
+export function matchesWholeHandSample(sample: Pick<CardVisualSample, 'region' | 'slotIndex'>, region: CropRegion): boolean {
+  return sample.slotIndex === undefined && sameCropRegion(sample.region, normalizeHandRegion(region) ?? region);
+}
+
+/** A slot sample can only be reused for the same slot and the same visible crop geometry. */
+export function matchesHandSlotSample(sample: Pick<CardVisualSample, 'region' | 'slotIndex'>, slotIndex: HandSlotIndex, region: CropRegion): boolean {
+  return sample.slotIndex === slotIndex && sameCropRegion(sample.region, region);
 }
 
 /** Exact normalized crop comparison prevents legacy whole-hand samples matching slot crops. */
