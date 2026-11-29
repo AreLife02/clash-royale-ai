@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent, SyntheticEvent } from 'react';
 import { createCocoDataset, isAnnotatedFrame } from '../learning/visionAnnotations';
 import type { AnnotatedFrame, NormalizedAnnotation, VisionClass } from '../learning/visionAnnotations';
 import { loadFrameAsset, saveFrameAsset } from '../learning/frameStore';
@@ -71,7 +72,7 @@ export default function VisionAnnotator({ frameId, imageUrl, timestamp }: Props)
     });
   }
 
-  function onImageLoad(event: React.SyntheticEvent<HTMLImageElement>) {
+  function onImageLoad(event: SyntheticEvent<HTMLImageElement>) {
     const image = event.currentTarget;
     const width = image.naturalWidth;
     const height = image.naturalHeight;
@@ -87,7 +88,7 @@ export default function VisionAnnotator({ frameId, imageUrl, timestamp }: Props)
     });
   }
 
-  function normalizedPoint(event: React.PointerEvent<HTMLDivElement>): Point | null {
+  function normalizedPoint(event: PointerEvent<HTMLDivElement>): Point | null {
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
     return {
