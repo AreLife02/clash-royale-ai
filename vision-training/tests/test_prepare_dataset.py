@@ -34,7 +34,7 @@ class PrepareDatasetTests(unittest.TestCase):
             root = Path(temp)
             coco, images = self.make_fixture(root)
             output = root / "out"
-            manifest = convert(coco, images, output, 0.5, 42)
+            manifest = convert(coco, images, output, 0.5, 42, allow_image_level_split=True)
             self.assertEqual(manifest["annotations"], 2)
             self.assertEqual(manifest["images"], {"train": 1, "val": 1})
             self.assertIn("unit_knight", manifest["classes"])
@@ -46,6 +46,14 @@ class PrepareDatasetTests(unittest.TestCase):
             self.assertTrue(all(path.read_text(encoding="utf-8").strip() for path in label_files))
             self.assertTrue((output / "data.yaml").is_file())
             self.assertTrue((output / "manifest.json").is_file())
+
+
+    def test_refuses_image_level_split_without_explicit_override(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            coco, images = self.make_fixture(root)
+            with self.assertRaisesRegex(ValueError, "No 'video_id' match metadata"):
+                convert(coco, images, root / "out", 0.5, 42)
 
     def test_keeps_frames_from_the_same_video_in_one_split(self):
         with tempfile.TemporaryDirectory() as temp:
