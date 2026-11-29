@@ -55,7 +55,10 @@ export function predictFromExamples(
 }
 
 function stateDistance(a: ReplayObservation, b: ReplayObservation): number {
-  const elixirDistance = (Math.abs(a.ownElixir - b.ownElixir) + Math.abs(a.opponentElixir - b.opponentElixir)) / 20;
+  const opponentElixirDistance = a.opponentElixir === null || b.opponentElixir === null
+    ? 0
+    : Math.abs(a.opponentElixir - b.opponentElixir);
+  const elixirDistance = (Math.abs(a.ownElixir - b.ownElixir) + opponentElixirDistance) / 20;
   const phaseDistance = a.phase === b.phase ? 0 : 0.25;
   const opponentDistance = setDistance(a.opponentCards, b.opponentCards) * 0.35;
   const handDistance = setDistance(a.ownHand, b.ownHand) * 0.25;
