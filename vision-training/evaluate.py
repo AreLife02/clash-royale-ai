@@ -21,8 +21,9 @@ def main() -> None:
     manifest_path = args.data.parent / 'manifest.json'
     manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.is_file() else {}
     strategy = manifest.get('split', {}).get('strategy', 'unknown')
-    if strategy.startswith('image-level'):
-        raise SystemExit('Evaluation blocked: validation split is image-level and may contain frames from training matches. Rebuild with video_id grouping.')
+    source_groups = manifest.get('split', {}).get('source_groups', 0)
+    if not strategy.startswith('grouped:') or source_groups < 2:
+        raise SystemExit('Evaluation blocked: a verified match-grouped validation split with at least two source matches is required. Rebuild with video_id grouping.')
     model = YOLO(str(args.model))
     options = {'data': str(args.data), 'split': 'val', 'imgsz': args.imgsz, 'batch': args.batch, 'plots': True, 'save_json': True}
     if args.device: options['device'] = args.device
