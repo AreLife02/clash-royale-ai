@@ -16,6 +16,8 @@ export type MatchState = {
   opponentKnownCards: Card[];
   /** Confirmed opponent plays in chronological order. */
   opponentPlayedCards?: string[];
+  /** Seen cards inferred to have cycled back into the opponent's hand. */
+  opponentPossibleCards?: Card[];
   /** Currently tracked opponent units, not merely cards known to be in the deck. */
   opponentThreats?: Card[];
   ownDeck: Card[];
