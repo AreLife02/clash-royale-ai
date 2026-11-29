@@ -22,11 +22,13 @@ Supported events: card-play, tower-damage, tower-destroyed, phase-change, and ma
 - Card-play events require a card key and a plausible 0-10 elixir reading.
 - Coverage summaries report sources separately from reviewed events. A source-only archetype is not represented as learned.
 
+## Current import workflow
+Replay Lab accepts a JSON array, validates source IDs and event fields, and stores valid records in the current device's local app storage. Invalid imports do not replace the previously saved event set. Machine-proposed records can be stored for review but do not count as human-verified card plays.
+
 ## Next stages
-1. Add a human-friendly Replay Lab import/review screen.
-2. Add timestamped frame extraction behind an explicit local-video workflow; do not scrape or redistribute copyrighted videos.
-3. Build card recognition proposals and keep confidence/provenance on every proposed event.
-4. Add human correction and approval before training data is accepted.
-5. Train and evaluate archetype-specific policies on separated train/validation matches to avoid match leakage.
+1. Add a timestamped frame extraction workflow for user-selected local video files; do not scrape or redistribute copyrighted videos.
+2. Build card recognition proposals and keep confidence/provenance on every proposed event.
+3. Add an in-app human correction and approval workflow before training data is accepted.
+4. Train and evaluate archetype-specific policies on separated train/validation matches to avoid match leakage.
 
 The seed registry is deliberately small (eight candidates). Expand it only with stable, directly checked video links and clear player/archetype metadata. Prefer official tournament sources for competitive play; creator gameplay is useful for focused deck behaviour but must not be mislabeled as CRL footage.
