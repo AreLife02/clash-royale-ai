@@ -28,7 +28,8 @@ function csvCell(value: unknown): string {
 
 export function reviewHistoryToCsv(history: ReviewDecision[]): string {
   const columns: (keyof ReviewDecision)[] = ['id','updatedAt','decision','sourceId','matchId','player','fileName','timestampMs','cardKey','suggestedCardKey','elixirBefore','eventId','frameKey'];
-  return [columns.join(','), ...history.map(item => columns.map(column => csvCell(item[column])).join(','))].join('\r\n');
+  return [columns.join(','), ...history.map(item => columns.map(column => csvCell(item[column])).join(','))].join('\r
+');
 }
 
 export type ReviewHistoryImportReport = {
@@ -73,7 +74,12 @@ function normalizeImportedDecision(value: unknown, index: number): ReviewDecisio
   };
 }
 
-export function normalizeStoredReviewHistory(value: unknown): ReviewDecision[] {\n  if (!Array.isArray(value)) return [];\n  return value.map((item, index) => normalizeImportedDecision(item, index)).filter((item): item is ReviewDecision => item !== null);\n}\n\nexport function importReviewHistory(raw: string, existing: ReviewDecision[]): ReviewHistoryImportReport {
+export function normalizeStoredReviewHistory(value: unknown): ReviewDecision[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item, index) => normalizeImportedDecision(item, index)).filter((item): item is ReviewDecision => item !== null);
+}
+
+export function importReviewHistory(raw: string, existing: ReviewDecision[]): ReviewHistoryImportReport {
   const errors: string[] = [];
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { return { decisions: existing, errors: ['İnceleme geçmişi JSON biçiminde değil.'], added: 0, skipped: 0 }; }
@@ -95,7 +101,8 @@ export function normalizeStoredReviewHistory(value: unknown): ReviewDecision[] {
   });
   if (errors.length) return { decisions: existing, errors, added: 0, skipped: 0 };
 
-  const normalizedExisting = normalizeStoredReviewHistory(existing);\n  const byId = new Map(normalizedExisting.map(item => [item.id, item]));
+  const normalizedExisting = normalizeStoredReviewHistory(existing);
+  const byId = new Map(normalizedExisting.map(item => [item.id, item]));
   const incoming = new Map<string, ReviewDecision>();
   let skipped = 0;
   for (const item of normalized) {
