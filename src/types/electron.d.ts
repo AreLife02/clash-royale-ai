@@ -10,6 +10,7 @@ declare global {
         frameCount?: number;
         intervalSeconds?: 2 | 5 | 10;
         frameLimitReached?: boolean;
+        frames?: Array<{ fileName: string; timestampMs: number }>;
         outputDirectory?: string;
         manifestPath?: string;
         error?: string;
