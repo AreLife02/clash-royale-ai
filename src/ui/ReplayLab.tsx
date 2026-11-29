@@ -11,7 +11,7 @@ const phaseLabels: Record<MatchPhase, string> = {
   single: 'Normal iksir', double: 'Çift iksir', triple: 'Üçlü iksir', overtime: 'Uzatma'
 };
 
-export default function ReplayLab() {
+export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (examples: ReplayExample[]) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const [videoUrl, setVideoUrl] = useState('');
@@ -34,7 +34,8 @@ export default function ReplayLab() {
 
   useEffect(() => {
     saveDataset(dataset);
-  }, [dataset]);
+    onExamplesChange(dataset.examples);
+  }, [dataset, onExamplesChange]);
 
   useEffect(() => () => {
     objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
