@@ -47,14 +47,14 @@ export default function VisionModelLab() {
   useEffect(() => () => { void sessionRef.current?.release?.(); }, []);
 
   async function runDetection() {
-    if (!modelFile || !classesFile || !imageFile || !imageRef.current) { setStatus('Model, sınıf listesi ve görüntü seçmelisin.'); return; }
+    const image = imageRef.current;
+    if (!modelFile || !classesFile || !imageFile || !image) { setStatus('Model, sınıf listesi ve görüntü seçmelisin.'); return; }
     setBusy(true); setDetections([]);
     try {
       const ort = window.ort;
       if (!ort) throw new Error('ONNX Runtime yüklenemedi. İnternet bağlantısını kontrol edip uygulamayı yeniden aç.');
       const classes = parseClasses(await classesFile.text());
       const model = await modelFile.arrayBuffer();
-      const image = imageRef.current;
       if (!image.complete || !image.naturalWidth) throw new Error('Görüntü henüz hazır değil.');
       ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
       ort.env.wasm.numThreads = 1;
