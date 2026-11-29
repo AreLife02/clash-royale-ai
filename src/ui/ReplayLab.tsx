@@ -63,7 +63,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
         restored.forEach(frame => { if (frame?.imageUrl) URL.revokeObjectURL(frame.imageUrl); });
         return;
       }
-      const available = restored.filter((frame): frame is CapturedFrame => frame !== null);
+      const available = restored.filter((frame): frame is { id: string; seconds: number; imageUrl: string } => frame !== null);
       available.forEach(frame => { if (frame.imageUrl) objectUrlsRef.current.push(frame.imageUrl); });
       if (available.length) setFrames(current => [...current.filter(frame => !available.some(item => item.id === frame.id)), ...available]);
     }
