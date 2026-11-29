@@ -6,6 +6,8 @@ const base: MatchObservation = {
   id: 'a', observedAt: '2026-11-30T00:00:00.000Z', timestampSeconds: 30,
   source: 'manual', confidence: 1, ownElixir: 7, ownHand: ['knight', 'log'],
   opponentPlayedCards: ['hog-rider'],
+  opponentKnownCards: ['hog-rider', 'fireball'],
+  ownPlayedCards: ['knight'],
   towers: [{ side: 'own', hp: 2400, maxHp: 3000, observedAtSeconds: 30, confidence: 1 }],
   units: [{ id: 'unit-1', cardKey: 'hog-rider', side: 'opponent', x: 42, y: 61, observedAtSeconds: 30, confidence: 0.9 }]
 };
@@ -17,12 +19,14 @@ describe('match state aggregation', () => {
     expect(state.opponentElixir.freshness).toBe('unknown');
   });
   it('merges observations and uses the latest explicit values', () => {
-    const next = { ...base, id: 'b', timestampSeconds: 34, observedAt: '2026-11-30T00:00:04.000Z', ownElixir: 4, ownHand: ['fireball'], opponentPlayedCards: ['log'] };
+    const next = { ...base, id: 'b', timestampSeconds: 34, observedAt: '2026-11-30T00:00:04.000Z', ownElixir: 4, ownHand: ['fireball'], opponentPlayedCards: ['log'], opponentKnownCards: ['log'], ownPlayedCards: ['archers'] };
     const state = buildMatchSnapshot([base, next]);
     expect(state.ownElixir.value).toBe(4);
     expect(state.ownHand.value).toEqual(['fireball']);
+    expect(state.ownPlayedCards).toEqual(['knight', 'archers']);
     expect(state.opponentPlayedCards).toEqual(['hog-rider', 'log']);
-    expect(state.opponentUnseenDeckSlots).toBe(6);
+    expect(state.opponentKnownCards).toEqual(['hog-rider', 'fireball', 'log']);
+    expect(state.opponentUnseenDeckSlots).toBe(5);
   });
   it('marks old observations stale without deleting the value', () => {
     const state = buildMatchSnapshot([base], 50);
