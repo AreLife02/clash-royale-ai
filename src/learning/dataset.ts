@@ -43,9 +43,11 @@ export function isReplayExample(value: unknown): value is ReplayExample {
     return false;
   }
 
+  const opponentElixirValid = observation.opponentElixir === null
+    || (isFiniteNumber(observation.opponentElixir) && observation.opponentElixir >= 0 && observation.opponentElixir <= 10);
   if (
     !isFiniteNumber(observation.ownElixir) || observation.ownElixir < 0 || observation.ownElixir > 10
-    || !isFiniteNumber(observation.opponentElixir) || observation.opponentElixir < 0 || observation.opponentElixir > 10
+    || !opponentElixirValid
     || !MATCH_PHASES.has(observation.phase)
     || !isStringArray(observation.opponentCards, 8)
     || !isStringArray(observation.ownHand, 4)
