@@ -25,6 +25,17 @@ describe('replay dataset validation', () => {
     expect(parseDataset({ schemaVersion: 1, examples: [validExample] }).examples).toHaveLength(1);
   });
 
+  it('accepts optional confirmed opponent play history', () => {
+    const withHistory = { ...validExample, observation: { ...validExample.observation, opponentPlayedCards: ['hog-rider', 'fireball'] } };
+    expect(isReplayExample(withHistory)).toBe(true);
+    expect(parseDataset({ schemaVersion: 1, examples: [withHistory] }).examples[0].observation.opponentPlayedCards).toEqual(['hog-rider', 'fireball']);
+  });
+
+  it('rejects invalid opponent play history', () => {
+    const malformed = { ...validExample, observation: { ...validExample.observation, opponentPlayedCards: ['hog-rider', 12] } };
+    expect(isReplayExample(malformed)).toBe(false);
+  });
+
   it('accepts an explicitly unknown opponent elixir', () => {
     const unknownElixir = { ...validExample, observation: { ...validExample.observation, opponentElixir: null } };
     expect(isReplayExample(unknownElixir)).toBe(true);
