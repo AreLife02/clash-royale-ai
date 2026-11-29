@@ -143,3 +143,6 @@ footer { margin-top: 20px; color: #65748b; font-size: 10px; text-align: center; 
 .review-audit li span, .review-audit li small { display: block; }
 .review-audit li small { color: #8292aa; margin-top: 2px; }
 .review-audit > p { line-height: 1.5; }
+
+.review-import-button { display: inline-flex; align-items: center; padding: 7px 10px; border: 1px solid #354258; border-radius: 7px; color: #dce5f2; background: #202b3b; cursor: pointer; }
+.review-import-button input { display: none; }
