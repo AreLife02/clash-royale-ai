@@ -1,8 +1,8 @@
 /**
  * Stage 7 control boundary.
  *
- * This module validates a proposed move before any future input adapter can
- * receive it. It deliberately contains no OS/global input implementation.
+ * Validates a proposed move before any future input adapter can receive it.
+ * This module deliberately contains no OS/global input implementation.
  */
 
 export type ControlObservation = {
@@ -33,6 +33,7 @@ export type ControlBlockReason =
   | 'disarmed'
   | 'emergency-stop'
   | 'missing-observation'
+  | 'invalid-timestamp'
   | 'stale-observation'
   | 'future-observation'
   | 'invalid-elixir'
@@ -61,6 +62,9 @@ export function validateProposedMove(
   if (safety.emergencyStopped) return { approved: false, reason: 'emergency-stop' };
   if (!safety.armed) return { approved: false, reason: 'disarmed' };
   if (!observation) return { approved: false, reason: 'missing-observation' };
+  if (!Number.isFinite(nowMs) || !Number.isFinite(observation.observedAtMs)) {
+    return { approved: false, reason: 'invalid-timestamp' };
+  }
 
   const ageMs = nowMs - observation.observedAtMs;
   if (ageMs > CONTROL_LIMITS.maxObservationAgeMs) return { approved: false, reason: 'stale-observation' };
