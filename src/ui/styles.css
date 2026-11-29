@@ -179,3 +179,10 @@ footer { margin-top: 20px; color: #65748b; font-size: 10px; text-align: center; 
 .vision-model-results { display: grid; gap: 8px; }
 .vision-model-results > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 8px; background: #151c27; }
 .vision-model-results small { color: var(--muted, #aab2c0); }
+
+
+.vision-model-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.danger-action { justify-self: start; border: 1px solid #b84b58; border-radius: 9px; padding: 11px 18px; background: #51232b; color: #fff; font-weight: 700; cursor: pointer; }
+.screen-preview { width: 100%; background: #090d13; border-radius: 10px; overflow: hidden; }
+.screen-preview[hidden] { display: none; }
+.screen-preview > video { display: block; width: 100%; max-height: 560px; object-fit: contain; }
