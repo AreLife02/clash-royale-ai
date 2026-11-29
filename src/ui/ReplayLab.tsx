@@ -13,6 +13,7 @@ const phaseLabels: Record<MatchPhase, string> = {
 
 export default function ReplayLab() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const objectUrlsRef = useRef<string[]>([]);
   const [videoUrl, setVideoUrl] = useState('');
   const [videoName, setVideoName] = useState('');
   const [duration, setDuration] = useState(0);
@@ -36,9 +37,8 @@ export default function ReplayLab() {
   }, [dataset]);
 
   useEffect(() => () => {
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
-    frames.forEach(frame => URL.revokeObjectURL(frame.imageUrl));
-  }, [videoUrl, frames]);
+    objectUrlsRef.current.forEach(url => URL.revokeObjectURL(url));
+  }, []);
 
   const activeFrame = frames.find(frame => frame.id === selectedFrame) ?? frames[frames.length - 1];
   const observation: ReplayObservation = useMemo(() => ({
@@ -53,12 +53,12 @@ export default function ReplayLab() {
 
   function loadVideo(file?: File) {
     if (!file) return;
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
-    frames.forEach(frame => URL.revokeObjectURL(frame.imageUrl));
     setFrames([]);
     setSelectedFrame('');
     setVideoName(file.name);
-    setVideoUrl(URL.createObjectURL(file));
+    const nextUrl = URL.createObjectURL(file);
+    objectUrlsRef.current.push(nextUrl);
+    setVideoUrl(nextUrl);
     setMessage('Video yüklendi. İstediğin anlarda kare yakalayabilirsin.');
   }
 
