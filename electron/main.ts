@@ -12,6 +12,17 @@ const FRAME_INTERVAL_SECONDS = 10;
 const SESSION_ID = /^\d+$/;
 const FRAME_NAME = /^frame-\d{6}\.jpg$/;
 
+async function hashVideoFile(filePath: string): Promise<string> {
+  const hash = createHash('sha256');
+  await new Promise<void>((resolve, reject) => {
+    const stream = createReadStream(filePath);
+    stream.on('data', chunk => hash.update(chunk));
+    stream.on('error', reject);
+    stream.on('end', resolve);
+  });
+  return hash.digest('hex');
+}
+
 async function selectAndExtractFrames() {
   const selection = await dialog.showOpenDialog({
     title: 'Clash Royale maç videosu seç',
