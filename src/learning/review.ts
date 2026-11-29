@@ -1,5 +1,21 @@
 import type { ReplayEvent } from './types';
 
+export type ReviewFrameKeyInput = {
+  videoId: string;
+  sourceId: string;
+  matchId: string;
+  player: 'blue' | 'red';
+  timestampMs: number;
+  fileName: string;
+};
+
+export function createReviewFrameKey(input: ReviewFrameKeyInput): string {
+  return JSON.stringify([
+    input.videoId, input.sourceId, input.matchId.trim(),
+    input.player, input.timestampMs, input.fileName
+  ]);
+}
+
 export type VerifiedCardPlayInput = { sourceId: string; matchId: string; timestampMs: number; player: 'blue' | 'red'; cardKey: string; elixirBefore: number };
 export function replayEventDeduplicationKey(event: ReplayEvent): string { return [event.sourceId, event.matchId, event.timestampMs, event.type, event.player, event.cardKey ?? '', event.target ?? '', event.amount ?? '', event.phase ?? '', event.result ?? '', event.lane ?? ''].join('|'); }
 export function hasDuplicateReplayEvent(events: ReplayEvent[], candidate: ReplayEvent): boolean { const key = replayEventDeduplicationKey(candidate); return events.some(event => event.id === candidate.id || replayEventDeduplicationKey(event) === key); }
