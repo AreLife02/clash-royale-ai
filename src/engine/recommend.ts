@@ -59,6 +59,7 @@ export function recommendWithExamples(state: MatchState, examples: readonly Repl
   const learned = predictFromExamples({
     ownElixir: state.ownElixir, opponentElixir: state.opponentElixir, phase: state.phase,
     opponentCards: state.opponentKnownCards.map(card => card.key),
+    opponentPlayedCards: state.opponentPlayedCards,
     ownHand: state.ownHand.map(card => card.key)
   }, examples);
   if (!learned) return baseline;
