@@ -157,3 +157,13 @@ footer { margin-top: 20px; color: #65748b; font-size: 10px; text-align: center; 
 .temporal-review li span, .temporal-review li small { display: block; }
 .temporal-review li span { color: #f0d48a; font-weight: 700; }
 .temporal-review li small, .temporal-footnote { color: #a99c7b; }
+
+
+.slot-review { margin-top: 14px; padding: 12px; border: 1px solid #405b78; border-radius: 9px; background: #172332; color: #c2d4eb; font-size: 10px; }
+.slot-review > strong { color: #c5d8ff; font-size: 12px; }
+.slot-review > p { line-height: 1.6; }
+.slot-review ol { display: grid; gap: 9px; padding-left: 18px; }
+.slot-review li span, .slot-review li small { display: block; }
+.slot-review li span { color: #c5d8ff; font-weight: 700; }
+.slot-review li small { margin-top: 3px; color: #9eb0c8; line-height: 1.5; }
+.slot-review .slot-footnote { color: #d9bd7a; }
