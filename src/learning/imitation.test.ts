@@ -49,6 +49,15 @@ describe('predictFromExamples', () => {
     expect(result?.cardKey).toBe('cannon');
   });
 
+  it('uses the recent opponent card sequence when comparing replay states', () => {
+    const withHistory = { ...state, opponentPlayedCards: ['hog-rider', 'fireball', 'ice-spirit', 'cannon'] };
+    const matching = predictFromExamples(withHistory, [example('match', 'cannon', 50, 50, withHistory)]);
+    const different = predictFromExamples(withHistory, [example('different', 'cannon', 50, 50, {
+      ...withHistory, opponentPlayedCards: ['golem', 'lightning', 'baby-dragon', 'tornado']
+    })]);
+    expect(matching?.confidence).toBeGreaterThan(different?.confidence ?? 0);
+  });
+
   it('does not report perfect confidence from a single example', () => {
     const result = predictFromExamples(state, [example('only', 'cannon')]);
     expect(result?.confidence).toBeLessThan(1);
