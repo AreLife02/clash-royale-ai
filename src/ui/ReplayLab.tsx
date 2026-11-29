@@ -7,6 +7,7 @@ import { visionCapability } from '../learning/vision';
 import type { MatchPhase, ReplayDataset, ReplayExample, ReplayObservation } from '../learning/types';
 import YouTubeReplayPlayer from './YouTubeReplayPlayer';
 import { extractYouTubeVideoId } from './youtube';
+import VisionAnnotator from './VisionAnnotator';
 
 type CapturedFrame = { id: string; seconds: number; imageUrl?: string };
 
@@ -261,6 +262,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
             </button>
           )}</div>}
           {activeFrame && <div className="selected-frame">{activeFrame.imageUrl ? <img src={activeFrame.imageUrl} alt="Seçili maç karesi" /> : <div className="timestamp-only">YouTube zaman işareti</div>}<span>Etiketlenecek an: {formatTime(activeFrame.seconds)}</span></div>}
+          {activeFrame && <VisionAnnotator frameId={activeFrame.id} imageUrl={activeFrame.imageUrl} timestamp={formatTime(activeFrame.seconds)} />}
         </article>
 
         <article className="replay-panel">
