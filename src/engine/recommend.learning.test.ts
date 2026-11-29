@@ -27,7 +27,7 @@ function sample(id: string, cardKey: string): ReplayExample {
 describe('recommendWithExamples', () => {
   it('uses the learned action when that card is in the affordable hand', () => {
     const result = recommendWithExamples(state, [sample('a', 'cannon'), sample('b', 'cannon')]);
-    expect(result[0].title).toContain('Öğrenilmiş örnek: Cannon');
+    expect(result[0].title).toContain('Öğrenilmiş örnek: Top');
   });
 
   it('falls back to the baseline when the learned card is not in hand', () => {
