@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import { cards } from '../data/catalog';
 import { replaySources } from '../learning/sources';
 import { createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
 import type { ReplayEvent } from '../learning/types';
-import { appendReviewDecision, latestReviewDecision, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
+import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_CARD_CROP, extractCardFeature, rankCardMatches,
   type CardVisualSample, type CropRegion
@@ -29,8 +29,7 @@ function loadSamples(): CardVisualSample[] {
 function loadReviewDecisions(): ReviewDecision[] {
   try {
     const value = JSON.parse(localStorage.getItem(REVIEW_STORAGE_KEY) ?? '[]');
-    return Array.isArray(value) ? value.filter(item => item && typeof item.frameKey === 'string' &&
-      (item.decision === 'not-card' || item.decision === 'verified')) : [];
+    return normalizeStoredReviewHistory(value);
   } catch { return []; }
 }
 function percent(value: number): string { return `${value}%`; }
@@ -70,6 +69,24 @@ export default function CardVisionLab({
     const next = appendReviewDecision(decisions, decision);
     setDecisions(next);
     localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(next));
+  }
+  async function importReviewHistoryFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const report = importReviewHistory(await file.text(), decisions);
+      if (report.errors.length) {
+        setMessage(`Geçmiş içe aktarılmadı: ${report.errors.join(' ')}`);
+      } else {
+        setDecisions(report.decisions);
+        localStorage.setItem(REVIEW_STORAGE_KEY, JSON.stringify(report.decisions));
+        setMessage(`İnceleme geçmişi birleştirildi: ${report.added} yeni kayıt eklendi, ${report.skipped} tekrar atlandı.`);
+      }
+    } catch (error) {
+      setMessage(`Geçmiş dosyası okunamadı: ${String(error)}`);
+    } finally {
+      event.target.value = '';
+    }
   }
   function downloadReviewHistory(format: 'json' | 'csv') {
     const content = format === 'json' ? serializeReviewHistory(decisions) : reviewHistoryToCsv(decisions);
@@ -194,7 +211,7 @@ export default function CardVisionLab({
       <div className="review-audit">
         <div className="review-audit-head">
           <div><strong>İnceleme geçmişi</strong><span>{decisions.length} kayıt · {decisions.filter(item => item.decision === 'verified').length} onay · {decisions.filter(item => item.decision === 'not-card').length} ret</span></div>
-          <div className="vision-actions"><button type="button" onClick={() => downloadReviewHistory('json')} disabled={!decisions.length}>JSON dışa aktar</button><button type="button" onClick={() => downloadReviewHistory('csv')} disabled={!decisions.length}>CSV dışa aktar</button></div>
+          <div className="vision-actions"><label className="review-import-button">JSON içe aktar<input type="file" accept=".json,application/json" onChange={importReviewHistoryFile} /></label><button type="button" onClick={() => downloadReviewHistory('json')} disabled={!decisions.length}>JSON dışa aktar</button><button type="button" onClick={() => downloadReviewHistory('csv')} disabled={!decisions.length}>CSV dışa aktar</button></div>
         </div>
         {decisions.length > 0 ? <ol>{decisions.slice(-8).reverse().map((item, index) => <li key={item.id ?? `${item.frameKey}-${index}`}><span>{item.decision === 'verified' ? 'Onaylandı' : 'Kart değil'} · {item.fileName ?? item.frameKey} · {timestampLabel(item.timestampMs)} · {item.cardKey ?? item.suggestedCardKey ?? 'Kart belirtilmedi'}</span><small>{new Date(item.updatedAt).toLocaleString()}</small></li>)}</ol> : <p>Henüz insan inceleme kararı kaydedilmedi.</p>}
         <p>Geçmiş kayıtları silinmez veya üzerine yazılmaz. JSON tam kayıtları, CSV ise tablo analizini dışa aktarır.</p>
