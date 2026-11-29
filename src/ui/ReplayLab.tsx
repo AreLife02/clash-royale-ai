@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cards } from '../data/catalog';
 import { emptyDataset, loadDataset, mergeExamples, parseDataset, saveDataset } from '../learning/dataset';
 import { predictFromExamples } from '../learning/imitation';
+import { replayExamplesToMatchObservations } from '../learning/replayMatchAdapter';
 import { clearFrameAssets, deleteFrameAsset, loadFrameAsset, saveFrameAsset } from '../learning/frameStore';
 import { visionCapability } from '../learning/vision';
 import type { MatchPhase, ReplayDataset, ReplayExample, ReplayObservation } from '../learning/types';
 import YouTubeReplayPlayer from './YouTubeReplayPlayer';
 import { extractYouTubeVideoId } from './youtube';
 import VisionAnnotator from './VisionAnnotator';
+import MatchStatePanel from './MatchStatePanel';
 
 type CapturedFrame = { id: string; seconds: number; imageUrl?: string };
 
@@ -87,6 +89,17 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
   const learned = useMemo(() => predictFromExamples(observation, dataset.examples), [observation, dataset.examples]);
   const selectedCard = cards.find(card => card.key === cardKey);
 
+  // Keep different videos as separate match timelines; never merge their clocks.
+  const activeVideoName = videoName || dataset.examples[dataset.examples.length - 1]?.videoName || '';
+  const activeVideoExamples = useMemo(
+    () => dataset.examples.filter(example => example.videoName === activeVideoName),
+    [dataset.examples, activeVideoName]
+  );
+  const replayObservations = useMemo(
+    () => replayExamplesToMatchObservations(activeVideoExamples),
+    [activeVideoExamples]
+  );
+
   function loadVideo(file?: File) {
     if (!file) return;
     setYoutubeVideoId('');
@@ -113,19 +126,19 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     setYoutubeVideoId(videoId);
     setYoutubeCurrentTime(0);
     setDuration(0);
-    setVideoName(`YouTube · ${videoId}`);
+    setVideoName(\`YouTube · \${videoId}\`);
     setMessage('YouTube videosu yüklendi. Karar anına geldiğinde saniyeyi işaretleyebilirsin.');
   }
 
   function markYouTubeMoment() {
     if (!youtubeVideoId) return;
     const marker: CapturedFrame = {
-      id: `youtube-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: \`youtube-\${Date.now()}-\${Math.random().toString(36).slice(2, 7)}\`,
       seconds: youtubeCurrentTime
     };
     setFrames(current => [...current, marker]);
     setSelectedFrame(marker.id);
-    setMessage(`YouTube zaman işareti ${formatTime(marker.seconds)} kaydedildi. Kart ve konum bilgilerini videoyu izleyerek doğrula.`);
+    setMessage(\`YouTube zaman işareti \${formatTime(marker.seconds)} kaydedildi. Kart ve konum bilgilerini videoyu izleyerek doğrula.\`);
   }
 
   function captureFrame() {
@@ -145,13 +158,13 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
     }
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
     const frame: CapturedFrame = {
-      id: `frame-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: \`frame-\${Date.now()}-\${Math.random().toString(36).slice(2, 7)}\`,
       seconds: video.currentTime,
       imageUrl: canvas.toDataURL('image/jpeg', 0.78)
     };
     setFrames(current => [...current, frame]);
     setSelectedFrame(frame.id);
-    setMessage(`Kare ${formatTime(frame.seconds)} zamanında yakalandı. Şimdi kararı etiketleyebilirsin.`);
+    setMessage(\`Kare \${formatTime(frame.seconds)} zamanında yakalandı. Şimdi kararı etiketleyebilirsin.\`);
   }
 
   async function addExample() {
@@ -160,17 +173,17 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
       return;
     }
     if (selectedCard.elixir > ownElixir) {
-      setMessage(`${selectedCard.name} için ${selectedCard.elixir} iksir gerekir; mevcut iksir ${ownElixir}.`);
+      setMessage(\`\${selectedCard.name} için \${selectedCard.elixir} iksir gerekir; mevcut iksir \${ownElixir}.\`);
       return;
     }
-    const exampleId = `example-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const exampleId = \`example-\${Date.now()}-\${Math.random().toString(36).slice(2, 7)}\`;
     let frameAssetId: string | undefined;
     if (activeFrame.imageUrl) {
       try {
         await saveFrameAsset(activeFrame.id, activeFrame.imageUrl);
         frameAssetId = activeFrame.id;
       } catch (error) {
-        setMessage(error instanceof Error ? `Karar eklendi ancak kare kalıcı kaydedilemedi: ${error.message}` : 'Karar eklendi ancak kare kalıcı kaydedilemedi.');
+        setMessage(error instanceof Error ? \`Karar eklendi ancak kare kalıcı kaydedilemedi: \${error.message}\` : 'Karar eklendi ancak kare kalıcı kaydedilemedi.');
       }
     }
     const example: ReplayExample = {
@@ -204,7 +217,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
       const parsed = parseDataset(JSON.parse(await file.text()));
       const merged = mergeExamples(dataset.examples, parsed.examples);
       setDataset(current => ({ ...current, examples: mergeExamples(current.examples, parsed.examples).examples }));
-      setMessage(`${merged.added} yeni örnek içe aktarıldı.${merged.skipped ? ` ${merged.skipped} yinelenen örnek atlandı.` : ''}`);
+      setMessage(\`\${merged.added} yeni örnek içe aktarıldı.\${merged.skipped ? \` \${merged.skipped} yinelenen örnek atlandı.\` : ''}\`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Dosya içe aktarılamadı.');
     }
@@ -258,7 +271,7 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
           <label className="file-picker">Yerel video seç<input type="file" accept="video/*" onChange={event => loadVideo(event.target.files?.[0])} /></label>
           {frames.length > 0 && <div className="frame-strip">{frames.map(frame =>
             <button key={frame.id} className={selectedFrame === frame.id ? 'frame-thumb active' : 'frame-thumb'} onClick={() => setSelectedFrame(frame.id)}>
-              {frame.imageUrl ? <img src={frame.imageUrl} alt={`Kare ${formatTime(frame.seconds)}`} /> : <span className="frame-timestamp">YouTube</span>}<small>{formatTime(frame.seconds)}</small>
+              {frame.imageUrl ? <img src={frame.imageUrl} alt={\`Kare \${formatTime(frame.seconds)}\`} /> : <span className="frame-timestamp">YouTube</span>}<small>{formatTime(frame.seconds)}</small>
             </button>
           )}</div>}
           {activeFrame && <div className="selected-frame">{activeFrame.imageUrl ? <img src={activeFrame.imageUrl} alt="Seçili maç karesi" /> : <div className="timestamp-only">YouTube zaman işareti</div>}<span>Etiketlenecek an: {formatTime(activeFrame.seconds)}</span></div>}
@@ -310,6 +323,12 @@ export default function ReplayLab({ onExamplesChange }: { onExamplesChange: (exa
         </article>
       </div>
 
+      <MatchStatePanel
+        observations={replayObservations}
+        title="Bu videonun kronolojik maç durumu"
+        description={activeVideoName ? \`\${activeVideoName} · yalnızca doğrulanmış etiketler ve kaydedilmiş hamleler\` : 'Önce bir video yükle ve karar anlarını etiketle'}
+      />
+
       <article className="replay-panel examples-panel">
         <div className="examples-header"><h3>5. Eğitim veri kümesi</h3><button onClick={async () => { if (confirm('Tüm etiketli kararları ve kayıtlı kareleri silmek istiyor musun?')) { try { await clearFrameAssets(); } catch { /* Clear metadata even if the asset store is unavailable. */ } setFrames([]); restoredAssetIdsRef.current.clear(); setDataset(emptyDataset()); } }}>Veri kümesini temizle</button></div>
         {dataset.examples.length ? <div className="example-list">{[...dataset.examples].reverse().slice(0, 30).map(example =>
@@ -330,7 +349,7 @@ function splitKeys(value: string): string[] {
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds)) return '00:00';
   const safe = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+  return \`\${String(Math.floor(safe / 60)).padStart(2, '0')}:\${String(safe % 60).padStart(2, '0')}\`;
 }
 
 function downloadBlob(blob: Blob, filename: string): void {
