@@ -13,7 +13,7 @@ const CLASS_LABELS: Record<VisionClass, string> = {
 };
 
 type Point = { x: number; y: number };
-type Props = { frameId: string; imageUrl?: string; timestamp: string };
+type Props = { frameId: string; videoId?: string; imageUrl?: string; timestamp: string };
 
 function readFrames(): AnnotatedFrame[] {
   try {
@@ -33,7 +33,7 @@ function downloadBlob(blob: Blob, fileName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-export default function VisionAnnotator({ frameId, imageUrl, timestamp }: Props) {
+export default function VisionAnnotator({ frameId, videoId, imageUrl, timestamp }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [frames, setFrames] = useState<AnnotatedFrame[]>(readFrames);
   const [kind, setKind] = useState<VisionClass>('unit');
@@ -79,9 +79,9 @@ export default function VisionAnnotator({ frameId, imageUrl, timestamp }: Props)
     setFrames(current => {
       const existing = current.find(frame => frame.id === frameId);
       if (existing) {
-        return current.map(frame => frame.id === frameId ? { ...frame, width, height } : frame);
+        return current.map(frame => frame.id === frameId ? { ...frame, ...(videoId ? { videoId } : {}), width, height } : frame);
       }
-      return [...current, { id: frameId, fileName: `${frameId}.jpg`, width, height, annotations: [] }];
+      return [...current, { id: frameId, fileName: `${frameId}.jpg`, ...(videoId ? { videoId } : {}), width, height, annotations: [] }];
     });
     if (imageUrl) void saveFrameAsset(frameId, imageUrl).catch(() => {
       setMessage('Görüntü geçici olarak kullanılabilir; kalıcı kaydedilemedi.');
