@@ -44,6 +44,7 @@ export function analyzeMatchSnapshot(
   const ownHand = (ownHandKeys ?? []).map(key => cardsByKey.get(key)).filter((card): card is Card => Boolean(card));
   const opponentKnownCards = snapshot.opponentKnownCards.map(key => cardsByKey.get(key)).filter((card): card is Card => Boolean(card));
   const opponentThreats = [...new Set(activeThreats)].map(key => cardsByKey.get(key)).filter((card): card is Card => Boolean(card));
+  const opponentPossibleCards = opponentCycle.possiblyInHand.map(key => cardsByKey.get(key)).filter((card): card is Card => Boolean(card));
   const ready = ownElixir !== null && ownHand.length > 0;
   let recommendations: Recommendation[];
   if (!ready) {
@@ -57,7 +58,7 @@ export function analyzeMatchSnapshot(
       mode: '1v1', ownElixir, opponentElixir,
       ownTowerHp: snapshot.towers.own.value?.hp ?? null,
       opponentTowerHp: snapshot.towers.opponent.value?.hp ?? null,
-      ownHand, opponentKnownCards, opponentPlayedCards: snapshot.opponentPlayedCards, opponentThreats, ownDeck: ownHand,
+      ownHand, opponentKnownCards, opponentPlayedCards: snapshot.opponentPlayedCards, opponentPossibleCards, opponentThreats, ownDeck: ownHand,
       phase: snapshot.phase, pressure
     };
     recommendations = recommendWithExamples(state, examples);
