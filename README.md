@@ -33,8 +33,9 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 
 ## Aşama 4 — Replay öğrenme laboratuvarı
 
-- Windows masaüstü uygulamasında yerel maç videosu seçme.
-- Video oynatılırken istenen zamanlarda kare yakalama ve kareler arasında gezinme.
+- Windows masaüstü uygulamasında yerel maç videosu seçme veya desteklenen YouTube bağlantılarını uygulama içinde oynatma.
+- YouTube IFrame Player API ile video süresini ve oynatma konumunu takip etme; karar anlarını zaman damgası olarak işaretleme.
+- Yerel videolarda video karesi yakalama ve kareler arasında gezinme; YouTube'da çapraz kaynak güvenlik sınırı nedeniyle görüntü karesi yerine zaman işareti kaydetme.
 - Oyuncu adı, iksir, maç aşaması, görülen rakip kartları, eldeki kartlar, oynanan kart ve normalize yerleşim koordinatlarını elle etiketleme.
 - Etiketleri sürümlü JSON veri kümesi olarak dışa/içe aktarma; etiketler uygulamanın yerel depolamasında tutulur.
 - Etiketli örneklerden şeffaf en yakın komşu (nearest-neighbour) taklit başlangıç politikası.
@@ -42,7 +43,7 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 
 ### Bilinen sınırlar
 
-Video kareleri çıkarılır; kart, birlik, kule ve iksir tanıma henüz otomatik değildir. Bu alanlar için lisanslı/izinli maç videolarından hazırlanmış, doğrulanmış etiketli veri ve ayrı bir bilgisayarlı görü modeli gerekir. Mevcut taklit politikası gerçek bir derin öğrenme modeli değildir; yalnızca benzer etiketli durumları karşılaştırır. Gerçek maç verisi eklenmeden Mohammed Light'ın oyun tarzını öğrendiği söylenemez.
+Yerel video kareleri çıkarılır. YouTube videoları gömülü oynatıcıyla izlenir ve zaman damgaları kaydedilir; YouTube'un çapraz kaynak güvenlik sınırı nedeniyle kare görüntüsü uygulamaya alınmaz. Kart, birlik, kule ve iksir tanıma henüz otomatik değildir. Bu alanlar için lisanslı/izinli maç videolarından hazırlanmış, doğrulanmış etiketli veri ve ayrı bir bilgisayarlı görü modeli gerekir. Mevcut taklit politikası gerçek bir derin öğrenme modeli değildir; yalnızca benzer etiketli durumları karşılaştırır. Gerçek maç verisi eklenmeden Mohammed Light'ın oyun tarzını öğrendiği söylenemez.
 
 ### Kullanım
 
