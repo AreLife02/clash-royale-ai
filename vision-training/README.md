@@ -38,7 +38,7 @@ A per-match `contact-sheet.jpg` is also created to quickly review extracted fram
 Before conversion, inspect coverage and integrity:
 
 ```powershell
-python vision-training/dataset_report.py --coco .\\replay-collection\\annotations.json --images .\\replay-collection\\frames --output .\\dataset-quality-report.json --minimum-per-class 100 --expected-class unit_knight --expected-class unit_hog_rider --expected-class tower_princess_tower
+python vision-training/dataset_report.py --coco .\\replay-collection\\annotations-labeled.json --images .\\replay-collection\\frames --output .\\dataset-quality-report.json --minimum-per-class 100 --expected-class unit_knight --expected-class unit_hog_rider --expected-class tower_princess_tower
 ```
 
 The report lists per-class box counts, missing expected classes, underrepresented classes, exact duplicate image files, missing image assets, missing match IDs, frames per match and whether a match-safe split is possible. Add `--expected-class` for every class required by the intended model. A low count is a warning, not proof of sufficient visual diversity.
@@ -46,7 +46,7 @@ The report lists per-class box counts, missing expected classes, underrepresente
 Then convert the annotated collection:
 
 ```powershell
-python vision-training/prepare_dataset.py --coco .\\replay-collection\\annotations.json --images .\\replay-collection\\frames --output .\\dataset-yolo --val-ratio 0.2 --seed 42
+python vision-training/prepare_dataset.py --coco .\\replay-collection\\annotations-labeled.json --images .\\replay-collection\\frames --output .\\dataset-yolo --val-ratio 0.2 --seed 42
 ```
 
 The default is fail-closed: at least two distinct match IDs are required and all frames from one match remain in one split. The image-level override is for explicitly labeled prototypes only; training and evaluation reject that split strategy by default.
@@ -85,7 +85,7 @@ python vision-training/train.py --data dataset-yolo/data.yaml --model yolo11n.pt
 
 Use `--device cpu` if no supported NVIDIA CUDA GPU is available. CPU training may be very slow. For a first experiment, reduce epochs/batch if memory is limited.
 
-The script refuses image-level fallback splits by default because adjacent frames can leak across train and validation. Only use `--allow-image-level-split` for a clearly marked prototype run when no per-match metadata exists. Training is deterministic for the selected seed, defaults to zero data-loader workers for Windows stability, exports the best checkpoint to ONNX, and writes `training-summary.json` with the run settings and available validation metrics. Test on replay matches that were not used for training before treating predictions as reliable.
+The script requires a verified match-grouped manifest with at least two matches. `--allow-image-level-split` is a prototype-only training override; the evaluation script still refuses to score an ungrouped split. Training is deterministic for the selected seed, defaults to zero data-loader workers for Windows stability, exports the best checkpoint to ONNX, and writes `training-summary.json` with the run settings and available validation metrics. Test on replay matches that were not used for training before treating predictions as reliable.
 
 ## Current limitations
 
