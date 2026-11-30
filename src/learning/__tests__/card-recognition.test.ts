@@ -19,7 +19,15 @@ describe('RGB prototype baseline', () => {
     expect(result.cardKey).toBeNull();
     expect(result.status).toBe('uncertain');
   });
-  it('rejects invalid feature vectors', () => {
+  it('rejects invalid feature vectors even when no prototypes are configured', () => {
     expect(() => recognizeCardRgb([1, 2], [])).toThrow();
+  });
+  it('reports unavailable prototypes for a valid feature vector', () => {
+    const result = recognizeCardRgb(Array(192).fill(0), []);
+    expect(result.status).toBe('no-prototypes');
+    expect(result.cardKey).toBeNull();
+  });
+  it('rejects invalid confidence thresholds', () => {
+    expect(() => recognizeCardRgb(Array(192).fill(0), [], -1)).toThrow();
   });
 });
