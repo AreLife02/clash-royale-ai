@@ -52,6 +52,7 @@ const MAX_IMPORT_CHARACTERS = 10 * 1024 * 1024;
 const MAX_DATASET_SOURCES = 1_000;
 const MAX_DATASET_MATCHES = 100_000;
 const MAX_DATASET_EXAMPLES = 100_000;
+const MAX_EXTERNAL_ID_LENGTH = 256;
 
 function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
   return Object.keys(value).every(key => allowed.includes(key));
@@ -256,6 +257,7 @@ export function validateReplayTrainingDataset(
   }
 
   const matchIds = new Set<string>();
+  const matchSourceIds = new Set<string>();
   for (const raw of dataset.matches) {
     if (!raw || typeof raw !== 'object') return ['Geçersiz maç kaydı.'];
     if (Array.isArray(raw)) return ['Geçersiz maç kaydı.'];
@@ -267,23 +269,27 @@ export function validateReplayTrainingDataset(
     const source = sourceMap.get(match.sourceId)!;
     if (match.sourceVideoId !== source.videoId || match.id !== matchIdentity(match.sourceId, match.videoHash, match.matchId) || matchIds.has(match.id)) return ['Maç kaydı yinelenmiş veya kaynakla uyuşmuyor.'];
     matchIds.add(match.id);
+    matchSourceIds.add(match.sourceId);
   }
+
+  if (matchSourceIds.size !== sourceIds.size || [...sourceIds].some(id => !matchSourceIds.has(id))) return ['Kullanılmayan veya eşleşmeyen kaynak kaydı var.'];
 
   const exampleIds = new Set<string>();
   const exampleKeys = new Set<string>();
   const eventIds = new Set<string>();
+  const usedMatchIds = new Set<string>();
   for (const raw of dataset.examples) {
     if (!raw || typeof raw !== 'object') return ['Geçersiz eğitim örneği.'];
     if (Array.isArray(raw)) return ['Geçersiz eğitim örneği.'];
     const example = raw as Record<string, unknown>;
     if (!hasOnlyKeys(example, [...EXAMPLE_FIELDS])) return ['Eğitim örneği beklenmeyen alanlar içeriyor.'];
-    if (typeof example.id !== 'string' || typeof example.eventId !== 'string' || !example.eventId ||
+    if (typeof example.id !== 'string' || typeof example.eventId !== 'string' || !example.eventId.trim() || example.eventId.length > MAX_EXTERNAL_ID_LENGTH ||
         typeof example.sourceId !== 'string' || !sourceIds.has(example.sourceId) ||
         typeof example.sourceVideoId !== 'string' || typeof example.videoHash !== 'string' || !VIDEO_HASH.test(example.videoHash) ||
-        typeof example.matchId !== 'string' || !example.matchId.trim() || example.matchId !== example.matchId.trim() ||
+        typeof example.matchId !== 'string' || !example.matchId.trim() || example.matchId.length > MAX_EXTERNAL_ID_LENGTH || example.matchId !== example.matchId.trim() ||
         (example.player !== 'blue' && example.player !== 'red') ||
         typeof example.cardKey !== 'string' || !example.cardKey.trim() || !knownCardKeys.has(example.cardKey) ||
-        !Number.isInteger(example.timestampMs) || (example.timestampMs as number) < 0 ||
+        !Number.isSafeInteger(example.timestampMs) || (example.timestampMs as number) < 0 ||
         typeof example.frameFileName !== 'string' || !FRAME_FILE.test(example.frameFileName) ||
         example.frameTimestampMs !== example.timestampMs ||
         typeof example.elixirBefore !== 'number' || !Number.isFinite(example.elixirBefore) || example.elixirBefore < 0 || example.elixirBefore > 10 ||
@@ -291,12 +297,16 @@ export function validateReplayTrainingDataset(
     const source = sourceMap.get(example.sourceId)!;
     if (example.sourceVideoId !== source.videoId || !matchIds.has(matchIdentity(example.sourceId, example.videoHash, example.matchId))) return ['Eğitim örneği bilinen bir kaynak maçına bağlı değil.'];
     const identity = exampleIdentity(example as ReplayTrainingExample);
-    if (example.id !== `training-${encodeURIComponent(identity)}` || exampleIds.has(example.id) || exampleKeys.has(identity)) return ['Eğitim örneği yinelenmiş veya kimliği geçersiz.'];
+    let expectedId: string;
+    try { expectedId = `training-${encodeURIComponent(identity)}`; } catch { return ['Eğitim örneği kimliği geçersiz Unicode içeriyor.']; }
+    if (example.id !== expectedId || exampleIds.has(example.id) || exampleKeys.has(identity)) return ['Eğitim örneği yinelenmiş veya kimliği geçersiz.'];
     if (eventIds.has(example.eventId as string)) return ['Aynı olaydan birden fazla eğitim örneği var.'];
     eventIds.add(example.eventId as string);
+    usedMatchIds.add(matchIdentity(example.sourceId as string, example.videoHash as string, example.matchId as string));
     exampleIds.add(example.id);
     exampleKeys.add(identity);
   }
+  if (usedMatchIds.size !== matchIds.size || [...matchIds].some(id => !usedMatchIds.has(id))) return ['Kullanılmayan veya örneklerle eşleşmeyen maç kaydı var.'];
   return [];
 }
 
