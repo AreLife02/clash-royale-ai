@@ -106,19 +106,21 @@ export function buildReplayTrainingDataset(
 ): TrainingDatasetBuildReport {
   const sourceById = new Map(sources.map(source => [source.id, source]));
   const latestDecisionByFrame = new Map<string, ReviewDecision>();
-  const latestVerifiedDecisionByEvent = new Map<string, ReviewDecision>();
   for (const decision of decisions) {
     const previousForFrame = latestDecisionByFrame.get(decision.frameKey);
     if (!previousForFrame || compareDecisionUpdatedAt(decision.updatedAt, previousForFrame.updatedAt) > 0 ||
         (compareDecisionUpdatedAt(decision.updatedAt, previousForFrame.updatedAt) === 0 && decision.id.localeCompare(previousForFrame.id) > 0)) {
       latestDecisionByFrame.set(decision.frameKey, decision);
     }
-    if (decision.eventId && decision.decision === 'verified') {
-      const previousForEvent = latestVerifiedDecisionByEvent.get(decision.eventId);
-      if (!previousForEvent || compareDecisionUpdatedAt(decision.updatedAt, previousForEvent.updatedAt) > 0 ||
-          (compareDecisionUpdatedAt(decision.updatedAt, previousForEvent.updatedAt) === 0 && decision.id.localeCompare(previousForEvent.id) > 0)) {
-        latestVerifiedDecisionByEvent.set(decision.eventId, decision);
-      }
+  }
+  const latestVerifiedDecisionByEvent = new Map<string, ReviewDecision>();
+  for (const decision of decisions) {
+    const currentFrameDecision = latestDecisionByFrame.get(decision.frameKey);
+    if (decision.decision !== 'verified' || !decision.eventId || currentFrameDecision?.id !== decision.id) continue;
+    const previousForEvent = latestVerifiedDecisionByEvent.get(decision.eventId);
+    if (!previousForEvent || compareDecisionUpdatedAt(decision.updatedAt, previousForEvent.updatedAt) > 0 ||
+        (compareDecisionUpdatedAt(decision.updatedAt, previousForEvent.updatedAt) === 0 && decision.id.localeCompare(previousForEvent.id) > 0)) {
+      latestVerifiedDecisionByEvent.set(decision.eventId, decision);
     }
   }
 
