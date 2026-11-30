@@ -53,6 +53,17 @@ describe('abstaining card classifier', () => {
     expect(result).toMatchObject({ status: 'uncertain', reason: 'single-reference-class', margin: null });
   });
 
+  it('ignores malformed reference samples instead of letting NaN distances become guesses', () => {
+    const malformed = { ...sample('knight', 0), feature: [Number.NaN, 0, 0] };
+    const valid = sample('archers', 0.01);
+    expect(classifyCard([0, 0, 0], [malformed], thresholds)).toMatchObject({
+      status: 'unknown', reason: 'no-reference-samples'
+    });
+    expect(classifyCard([0, 0, 0], [malformed, valid], thresholds)).toMatchObject({
+      status: 'uncertain', reason: 'single-reference-class', cardKey: 'archers'
+    });
+  });
+
   it('validates thresholds', () => {
     expect(validateClassifierThresholds(thresholds)).toEqual([]);
     expect(validateClassifierThresholds({ maxDistance: 0.3, minMargin: 0, unknownDistance: 0.1 })).toHaveLength(1);
