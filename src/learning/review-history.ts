@@ -1,7 +1,7 @@
 export type ReviewDecision = {
   id: string; frameKey: string; timestampMs: number;
   decision: 'not-card' | 'verified'; updatedAt: string;
-  sourceId?: string; matchId?: string; player?: 'blue' | 'red'; fileName?: string;
+  sourceId?: string; matchId?: string; player?: 'blue' | 'red'; fileName?: string; videoId?: string;
   cardKey?: string; suggestedCardKey?: string; eventId?: string; elixirBefore?: number;
 };
 
@@ -27,7 +27,7 @@ function csvCell(value: unknown): string {
 }
 
 export function reviewHistoryToCsv(history: ReviewDecision[]): string {
-  const columns: (keyof ReviewDecision)[] = ['id','updatedAt','decision','sourceId','matchId','player','fileName','timestampMs','cardKey','suggestedCardKey','elixirBefore','eventId','frameKey'];
+  const columns: (keyof ReviewDecision)[] = ['id','updatedAt','decision','sourceId','matchId','player','videoId','fileName','timestampMs','cardKey','suggestedCardKey','elixirBefore','eventId','frameKey'];
   return [columns.join(','), ...history.map(item => columns.map(column => csvCell(item[column])).join(','))].join(String.fromCharCode(13, 10));
 }
 
@@ -51,7 +51,7 @@ function normalizeImportedDecision(value: unknown, index: number): ReviewDecisio
   if (typeof item.updatedAt !== 'string' || !Number.isFinite(Date.parse(item.updatedAt))) return null;
   if (item.id !== undefined && (typeof item.id !== 'string' || !item.id.trim())) return null;
   if (item.player !== undefined && item.player !== 'blue' && item.player !== 'red') return null;
-  for (const key of ['sourceId', 'matchId', 'fileName', 'cardKey', 'suggestedCardKey', 'eventId']) {
+  for (const key of ['sourceId', 'matchId', 'videoId', 'fileName', 'cardKey', 'suggestedCardKey', 'eventId']) {
     if (!isOptionalString(item[key])) return null;
   }
   if (item.elixirBefore !== undefined && (typeof item.elixirBefore !== 'number' || !Number.isFinite(item.elixirBefore) || item.elixirBefore < 0 || item.elixirBefore > 10)) return null;
@@ -65,6 +65,7 @@ function normalizeImportedDecision(value: unknown, index: number): ReviewDecisio
     ...(typeof item.sourceId === 'string' ? { sourceId: item.sourceId } : {}),
     ...(typeof item.matchId === 'string' ? { matchId: item.matchId } : {}),
     ...(item.player === 'blue' || item.player === 'red' ? { player: item.player } : {}),
+    ...(typeof item.videoId === 'string' ? { videoId: item.videoId } : {}),
     ...(typeof item.fileName === 'string' ? { fileName: item.fileName } : {}),
     ...(typeof item.cardKey === 'string' ? { cardKey: item.cardKey } : {}),
     ...(typeof item.suggestedCardKey === 'string' ? { suggestedCardKey: item.suggestedCardKey } : {}),
