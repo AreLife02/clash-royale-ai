@@ -63,7 +63,7 @@ describe('human-reviewed card events', () => {
  });
  it('rejects review histories exceeding the record-count limit', () => {
   const local: ReviewDecision = { id: 'local', frameKey: 'frame-a', timestampMs: 0, decision: 'not-card', updatedAt: '2026-01-01T00:00:00.000Z' };
-  const raw = JSON.stringify({ schemaVersion: 1, recordCount: 100_001, decisions: Array(100_001).fill({ id: 'r', frameKey: 'f', timestampMs: 0, decision: 'not-card', updatedAt: '2026-01-01T00:00:00.000Z' }) });
+  const raw = JSON.stringify({ schemaVersion: 1, recordCount: 100_001, decisions: Array(100_001).fill(null) });
   expect(importReviewHistory(raw, [local]).errors).toContain('İnceleme geçmişi kayıt sınırını aşıyor.');
  });
 
