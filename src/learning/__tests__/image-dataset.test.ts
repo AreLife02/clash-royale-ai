@@ -7,40 +7,59 @@ const source = (id: string, videoId: string): ReplaySource => ({
   channel: 'Test', kind: 'professional-match', players: ['Player'],
   archetypes: ['general'], publishedAt: '2026-01-01', language: 'en', quality: 'official', notes: ''
 });
-const event = (sourceId: string, timestampMs: number, annotation: ReplayEvent['annotation'] = 'human-verified'): ReplayEvent => ({
-  id: sourceId + timestampMs, sourceId, matchId: 'm1', timestampMs, type: 'card-play',
-  player: 'blue', cardKey: 'knight', elixirBefore: 4, annotation
+const event = (sourceId: string, timestampMs: number, annotation: ReplayEvent['annotation'] = 'human-verified', cardKey = 'knight'): ReplayEvent => ({
+  id: sourceId + timestampMs + cardKey, sourceId, matchId: 'm1', timestampMs, type: 'card-play',
+  player: 'blue', cardKey, elixirBefore: 4, annotation
+});
+const frame = (id: string, sourceId: string, timestampMs: number, videoId = 'local-sha-256-a') => ({
+  id, sourceId, matchId: 'm1', player: 'blue' as const, videoId, timestampMs, imagePath: `${id}.jpg`
 });
 
 describe('reviewed image dataset', () => {
   it('joins only exact human-reviewed frame timestamps', () => {
     const report = buildCardImageDataset(
-      [source('a', 'aaaaaaaaaaa')],
+      [source('a', 'youtube-video-id')],
       [event('a', 1000), event('a', 2000, 'machine-proposed')],
-      [
-        { id: 'f1', sourceId: 'a', matchId: 'm1', player: 'blue', timestampMs: 1000, imagePath: 'frames/1.png' },
-        { id: 'f2', sourceId: 'a', matchId: 'm1', player: 'blue', timestampMs: 2000, imagePath: 'frames/2.png' },
-        { id: 'f3', sourceId: 'a', matchId: 'm1', player: 'blue', timestampMs: 3000, imagePath: 'frames/3.png' }
-      ]
+      [frame('f1', 'a', 1000), frame('f2', 'a', 2000), frame('f3', 'a', 3000)]
     );
     expect(report.examples).toHaveLength(1);
-    expect(report.examples[0].cardKey).toBe('knight');
+    expect(report.examples[0]).toMatchObject({
+      cardKey: 'knight', videoId: 'local-sha-256-a', eventId: 'a1000knight',
+      annotation: 'human-verified'
+    });
     expect(report.excluded.map(item => item.reason)).toEqual([
       'no-exact-human-verified-card-label', 'no-exact-human-verified-card-label'
     ]);
   });
 
-  it('keeps all images from the same video in one split', () => {
+  it('splits by the local video identity rather than the catalogue video ID', () => {
     const dataset = buildCardImageDataset(
-      [source('a', 'aaaaaaaaaaa'), source('b', 'bbbbbbbbbbb')],
+      [source('a', 'youtube-a'), source('b', 'youtube-b')],
       [event('a', 1000), event('b', 1000)],
-      [
-        { id: 'a1', sourceId: 'a', matchId: 'm1', player: 'blue', timestampMs: 1000, imagePath: 'a.png' },
-        { id: 'b1', sourceId: 'b', matchId: 'm1', player: 'blue', timestampMs: 1000, imagePath: 'b.png' }
-      ]
+      [frame('a1', 'a', 1000, 'local-video-A'), frame('b1', 'b', 1000, 'local-video-B')]
     );
-    const split = splitDatasetByVideo(dataset, ['bbbbbbbbbbb']);
-    expect(split.train.map(x => x.videoId)).toEqual(['aaaaaaaaaaa']);
-    expect(split.test.map(x => x.videoId)).toEqual(['bbbbbbbbbbb']);
+    const split = splitDatasetByVideo(dataset, ['local-video-B']);
+    expect(split.train.map(x => x.videoId)).toEqual(['local-video-A']);
+    expect(split.test.map(x => x.videoId)).toEqual(['local-video-B']);
+  });
+
+  it('excludes ambiguous frames with multiple verified card labels', () => {
+    const report = buildCardImageDataset(
+      [source('a', 'youtube-a')],
+      [event('a', 1000, 'human-verified', 'knight'), event('a', 1000, 'human-verified', 'archers')],
+      [frame('f1', 'a', 1000)]
+    );
+    expect(report.examples).toHaveLength(0);
+    expect(report.excluded).toEqual([{ frameId: 'f1', reason: 'ambiguous-multiple-card-labels' }]);
+  });
+
+  it('excludes frames without a local video identity', () => {
+    const report = buildCardImageDataset(
+      [source('a', 'youtube-a')],
+      [event('a', 1000)],
+      [frame('f1', 'a', 1000, '')]
+    );
+    expect(report.examples).toHaveLength(0);
+    expect(report.excluded[0].reason).toBe('missing-local-video-identity');
   });
 });
