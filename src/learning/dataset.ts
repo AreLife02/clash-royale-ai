@@ -74,27 +74,28 @@ export function buildReplayTrainingDataset(
 
   const examples: ReplayTrainingExample[] = [];
   const seen = new Set<string>();
+  const seenEventIds = new Set<string>();
   const warnings: string[] = [];
   let skipped = 0;
 
   for (const event of events) {
     if (event.type !== 'card-play' || event.annotation !== 'human-verified') continue;
+    if (seenEventIds.has(event.id)) continue;
+    seenEventIds.add(event.id);
     const source = sourceById.get(event.sourceId);
     const decision = decisionByEvent.get(event.id);
-    const validLink = source && decision &&
-      decision.sourceId === event.sourceId &&
-      decision.matchId?.trim() === event.matchId.trim() &&
-      decision.player === event.player &&
-      decision.timestampMs === event.timestampMs &&
-      decision.cardKey === event.cardKey &&
-      decision.elixirBefore === event.elixirBefore &&
-      typeof decision.videoId === 'string' && VIDEO_HASH.test(decision.videoId) &&
-      typeof decision.fileName === 'string' && FRAME_FILE.test(decision.fileName) &&
-      typeof event.cardKey === 'string' && event.cardKey.trim() &&
-      typeof event.elixirBefore === 'number' && Number.isFinite(event.elixirBefore) &&
-      event.elixirBefore >= 0 && event.elixirBefore <= 10;
-
-    if (!validLink || !source) {
+    if (!source || !decision ||
+        decision.sourceId !== event.sourceId ||
+        decision.matchId?.trim() !== event.matchId.trim() ||
+        decision.player !== event.player ||
+        decision.timestampMs !== event.timestampMs ||
+        decision.cardKey !== event.cardKey ||
+        decision.elixirBefore !== event.elixirBefore ||
+        typeof decision.videoId !== 'string' || !VIDEO_HASH.test(decision.videoId) ||
+        typeof decision.fileName !== 'string' || !FRAME_FILE.test(decision.fileName) ||
+        typeof event.cardKey !== 'string' || !event.cardKey.trim() ||
+        typeof event.elixirBefore !== 'number' || !Number.isFinite(event.elixirBefore) ||
+        event.elixirBefore < 0 || event.elixirBefore > 10) {
       skipped += 1;
       warnings.push(`Olay ${event.id}: insan onayı, video özeti veya kare bağlantısı eksik; veri setine eklenmedi.`);
       continue;
