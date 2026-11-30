@@ -228,4 +228,30 @@ describe('human-verified replay training dataset', () => {
     expect(forward.dataset.examples[0].id).toBe(reversed.dataset.examples[0].id);
   });
 
+
+  it('rejects unexpected top-level and nested fields in imported JSON', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const topLevel = { ...built, trusted: true };
+    const nestedExample = { ...built, examples: [{ ...built.examples[0], trusted: true }] };
+    const nestedSource = { ...built, sources: [{ ...built.sources[0], localPath: 'C:/private/video.mp4' }] };
+    const nestedMatch = { ...built, matches: [{ ...built.matches[0], checksumOverride: 'fake' }] };
+
+    for (const tampered of [topLevel, nestedExample, nestedSource, nestedMatch]) {
+      expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources).dataset).toBeNull();
+    }
+  });
+
+  it('rejects oversized JSON before parsing it', () => {
+    const oversized = ' '.repeat(10 * 1024 * 1024 + 1);
+    const report = importReplayTrainingDataset(oversized, replaySources);
+    expect(report.dataset).toBeNull();
+    expect(report.errors).toContain('JSON dosyası izin verilen boyut sınırını aşıyor.');
+  });
+
+  it('rejects datasets exceeding the record-count safety limits', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const oversized = { ...built, sources: Array.from({ length: 1_001 }, () => built.sources[0]) };
+    expect(importReplayTrainingDataset(JSON.stringify(oversized), replaySources).dataset).toBeNull();
+  });
+
 });
