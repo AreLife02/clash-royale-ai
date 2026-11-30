@@ -48,6 +48,15 @@ export type TrainingDatasetBuildReport = {
 };
 
 const VIDEO_HASH = /^[a-f0-9]{64}$/;
+const MAX_IMPORT_CHARACTERS = 10 * 1024 * 1024;
+const MAX_DATASET_SOURCES = 1_000;
+const MAX_DATASET_MATCHES = 100_000;
+const MAX_DATASET_EXAMPLES = 100_000;
+
+function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
+  return Object.keys(value).every(key => allowed.includes(key));
+}
+
 const DEFAULT_KNOWN_CARD_KEYS: ReadonlySet<string> = new Set(cards.map(card => card.key));
 
 /** Compares ISO timestamps by instant; string comparison is wrong across UTC offsets. */
@@ -230,13 +239,17 @@ export function validateReplayTrainingDataset(
 ): string[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return ['Veri seti nesne biçiminde olmalı.'];
   const dataset = value as Record<string, unknown>;
+  if (!hasOnlyKeys(dataset, ['schemaVersion', 'exportedAt', 'sources', 'matches', 'examples'])) return ['Veri seti beklenmeyen alanlar içeriyor.'];
   if (dataset.schemaVersion !== 1 || typeof dataset.exportedAt !== 'string' || !Number.isFinite(Date.parse(dataset.exportedAt))) return ['Veri seti sürümü veya dışa aktarma zamanı geçersiz.'];
   if (!Array.isArray(dataset.sources) || !Array.isArray(dataset.matches) || !Array.isArray(dataset.examples)) return ['Kaynak, maç veya örnek listesi eksik.'];
+  if (dataset.sources.length > MAX_DATASET_SOURCES || dataset.matches.length > MAX_DATASET_MATCHES || dataset.examples.length > MAX_DATASET_EXAMPLES) return ['Veri seti izin verilen kayıt sınırını aşıyor.'];
   const sourceMap = new Map(knownSources.map(source => [source.id, source]));
   const sourceIds = new Set<string>();
   for (const raw of dataset.sources) {
     if (!raw || typeof raw !== 'object') return ['Geçersiz kaynak kaydı.'];
+    if (Array.isArray(raw)) return ['Geçersiz kaynak kaydı.'];
     const source = raw as Record<string, unknown>;
+    if (!hasOnlyKeys(source, ['sourceId', 'sourceVideoId', 'title', 'url'])) return ['Kaynak kaydı beklenmeyen alanlar içeriyor.'];
     const known = typeof source.sourceId === 'string' ? sourceMap.get(source.sourceId) : undefined;
     if (!known || source.sourceVideoId !== known.videoId || source.title !== known.title || source.url !== known.url || sourceIds.has(known.id)) return ['Veri setindeki kaynak kayıtlı video havuzuyla eşleşmiyor.'];
     sourceIds.add(known.id);
@@ -245,7 +258,9 @@ export function validateReplayTrainingDataset(
   const matchIds = new Set<string>();
   for (const raw of dataset.matches) {
     if (!raw || typeof raw !== 'object') return ['Geçersiz maç kaydı.'];
+    if (Array.isArray(raw)) return ['Geçersiz maç kaydı.'];
     const match = raw as Record<string, unknown>;
+    if (!hasOnlyKeys(match, ['id', 'sourceId', 'sourceVideoId', 'videoHash', 'matchId'])) return ['Maç kaydı beklenmeyen alanlar içeriyor.'];
     if (typeof match.id !== 'string' || typeof match.sourceId !== 'string' || typeof match.sourceVideoId !== 'string' ||
         typeof match.videoHash !== 'string' || !VIDEO_HASH.test(match.videoHash) ||
         typeof match.matchId !== 'string' || !match.matchId.trim() || match.matchId !== match.matchId.trim() || !sourceIds.has(match.sourceId)) return ['Maç kimliği veya video bağlantısı geçersiz.'];
@@ -259,7 +274,9 @@ export function validateReplayTrainingDataset(
   const eventIds = new Set<string>();
   for (const raw of dataset.examples) {
     if (!raw || typeof raw !== 'object') return ['Geçersiz eğitim örneği.'];
+    if (Array.isArray(raw)) return ['Geçersiz eğitim örneği.'];
     const example = raw as Record<string, unknown>;
+    if (!hasOnlyKeys(example, [...EXAMPLE_FIELDS])) return ['Eğitim örneği beklenmeyen alanlar içeriyor.'];
     if (typeof example.id !== 'string' || typeof example.eventId !== 'string' || !example.eventId ||
         typeof example.sourceId !== 'string' || !sourceIds.has(example.sourceId) ||
         typeof example.sourceVideoId !== 'string' || typeof example.videoHash !== 'string' || !VIDEO_HASH.test(example.videoHash) ||
@@ -290,6 +307,7 @@ export function importReplayTrainingDataset(
   knownSources: ReplaySource[],
   knownCardKeys: ReadonlySet<string> = DEFAULT_KNOWN_CARD_KEYS
 ): TrainingDatasetImportReport {
+  if (typeof raw !== 'string' || raw.length > MAX_IMPORT_CHARACTERS) return { dataset: null, errors: ['JSON dosyası izin verilen boyut sınırını aşıyor.'] };
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return { dataset: null, errors: ['JSON okunamadı.'] }; }
   const errors = validateReplayTrainingDataset(parsed, knownSources, knownCardKeys);
