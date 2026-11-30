@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { bytesToBase64 } from '../base64';
+import { buildDatasetPackage } from '../dataset-package';
+import { buildDatasetRecords } from '../dataset-build';
+import { DatasetStoreController } from '../dataset-store';
+import type { CardVisualSample } from '../vision';
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]);
+const sample = (id: string, timestampMs: number): CardVisualSample => ({
+  id, cardKey: 'knight', verification: 'human-verified-hand-presence', feature: [],
+  region: { x: 0.4, y: 0.72, width: 0.075, height: 0.2 }, regionType: 'hand', slotIndex: 0,
+  sourceFrame: 'frame-000001.jpg', timestampMs, createdAt: '2026-11-30T00:00:00.000Z',
+  sessionId: '1764470400000', videoHash: 'b'.repeat(64), sourceId: 'source-a', matchId: 'match-1', player: 'blue'
+});
+
+async function packageFor(id: string, timestampMs: number): Promise<string> {
+  const built = await buildDatasetRecords([sample(id, timestampMs)], {
+    readFrame: async () => ({ dataUrl: 'data:image/jpeg;base64,AA==' }),
+    hashFrame: async () => ({ sha256: 'c'.repeat(64) }),
+    encodeCrop: async () => ({ bytes: JPEG, pixelCrop: { x: 100, y: 500, width: 160, height: 180, imageWidth: 1280, imageHeight: 720 } })
+  });
+  return bytesToBase64((await buildDatasetPackage(built.records, built.images, '2026-11-30T00:00:00.000Z')).zip);
+}
+
+describe('shared dataset store', () => {
+  it('keeps an import result when the panel is remounted while import is pending', async () => {
+    const firstPackage = await packageFor('sample-1', 1000);
+    const secondPackage = await packageFor('sample-2', 2000);
+    const store = new DatasetStoreController();
+    await store.load(async () => ({ base64: firstPackage }));
+
+    let release!: (value: { base64: string }) => void;
+    const delayedPackage = new Promise<{ base64: string }>(resolve => { release = resolve; });
+    const importing = store.importPackage(() => delayedPackage, async () => null);
+
+    // A newly mounted panel reads the same controller while the old import is still open.
+    const remountedSnapshot = store.getSnapshot();
+    expect(remountedSnapshot.records).toHaveLength(1);
+    release({ base64: secondPackage });
+    await importing;
+
+    const finalSnapshot = store.getSnapshot();
+    expect(finalSnapshot.records).toHaveLength(2);
+    expect(finalSnapshot.records.map(record => record.timestampMs).sort()).toEqual([1000, 2000]);
+  });
+});

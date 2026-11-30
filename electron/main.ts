@@ -101,6 +101,10 @@ function datasetStorePath(): string {
   return path.join(app.getPath('userData'), 'training-dataset', 'current.zip');
 }
 
+function samplesStorePath(): string {
+  return path.join(app.getPath('userData'), 'training-dataset', 'samples.json');
+}
+
 /** Hashes the real frame file in the main process; the renderer never sees a file path. */
 async function hashExtractedFrame(sessionId: unknown, fileName: unknown) {
   const filePath = resolveFramePath(replayFramesRoot(), sessionId, fileName);
@@ -176,6 +180,33 @@ async function writeDatasetStore(base64: unknown) {
   }
 }
 
+async function readSamplesStore() {
+  try {
+    const json = await readFile(samplesStorePath(), 'utf8');
+    return { json };
+  } catch {
+    return { json: null };
+  }
+}
+
+async function writeSamplesStore(json: unknown) {
+  if (typeof json !== 'string' || json.length > 64 * 1024 * 1024) {
+    return { error: 'Örnek verisi geçersiz veya boyut sınırını aşıyor.' };
+  }
+  try {
+    const parsed = JSON.parse(json);
+    if (!Array.isArray(parsed)) return { error: 'Örnek verisi bir liste değil.' };
+    const target = samplesStorePath();
+    const temporary = `${target}.tmp`;
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(temporary, json, 'utf8');
+    await rename(temporary, target);
+    return { saved: true };
+  } catch {
+    return { error: 'Örnek verisi kaydedilemedi.' };
+  }
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1180,
@@ -222,6 +253,8 @@ app.whenReady().then(() => {
   ipcMain.handle('dataset:open-package', () => openDatasetPackage());
   ipcMain.handle('dataset:read-store', () => readDatasetStore());
   ipcMain.handle('dataset:write-store', (_event, base64: unknown) => writeDatasetStore(base64));
+  ipcMain.handle('dataset:read-samples', () => readSamplesStore());
+  ipcMain.handle('dataset:write-samples', (_event, json: unknown) => writeSamplesStore(json));
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

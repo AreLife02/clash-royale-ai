@@ -41,6 +41,8 @@ declare global {
       }>;
       readStore: () => Promise<{ base64?: string | null; error?: string }>;
       writeStore: (base64: string) => Promise<{ saved?: boolean; error?: string }>;
+      readSamples: () => Promise<{ json?: string | null; error?: string }>;
+      writeSamples: (json: string) => Promise<{ saved?: boolean; error?: string }>;
     };
   }
 }

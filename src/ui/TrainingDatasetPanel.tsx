@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { cardsByKey } from '../data/catalog';
-import { base64ToBytes, bytesToBase64 } from '../learning/base64';
+import { bytesToBase64 } from '../learning/base64';
 import { buildDatasetRecords } from '../learning/dataset-build';
-import { mergeDatasetRecords, buildDatasetPackage, parseDatasetPackage } from '../learning/dataset-package';
+import { mergeDatasetRecords, buildDatasetPackage } from '../learning/dataset-package';
+import { datasetStore, loadStoredDataset } from '../learning/dataset-store';
 import { assessDatasetQuality, splitDatasetByVideo } from '../learning/dataset-quality';
 import type { DatasetExclusion, DatasetImageRecord } from '../learning/dataset-schema';
 import type { CardVisualSample } from '../learning/vision';
@@ -21,31 +22,8 @@ export function datasetActionsEnabled(storeLoaded: boolean, busy: boolean): bool
   return storeLoaded && !busy;
 }
 
-export type StoredDatasetLoadResult = {
-  records: DatasetImageRecord[];
-  images: Map<string, Uint8Array>;
-  message?: string;
-  error?: string;
-};
-
-/** Performs the real asynchronous store read and package validation. */
-export async function loadStoredDataset(
-  readStore: (() => Promise<{ base64?: string | null; error?: string }>) | undefined
-): Promise<StoredDatasetLoadResult> {
-  if (!readStore) return { records: [], images: new Map() };
-  const stored = await readStore();
-  if (stored.error) return { records: [], images: new Map(), error: stored.error };
-  if (!stored.base64) return { records: [], images: new Map() };
-  const bytes = base64ToBytes(stored.base64);
-  if (!bytes) return { records: [], images: new Map(), error: 'Kayıtlı veri seti okunamadı; dosya bozuk olabilir.' };
-  const parsed = await parseDatasetPackage(bytes);
-  if (parsed.errors.length) return { records: [], images: new Map(), error: `Kayıtlı veri seti doğrulanamadı: ${parsed.errors.join(' ')}` };
-  return {
-    records: parsed.records,
-    images: parsed.images,
-    message: `${parsed.records.length} doğrulanmış görüntü kaydı bu cihazdan yüklendi.`
-  };
-}
+export type { StoredDatasetLoadResult } from '../learning/dataset-store';
+export { loadStoredDataset } from '../learning/dataset-store';
 
 async function persistDataset(records: DatasetImageRecord[], images: Map<string, Uint8Array>): Promise<string | null> {
   if (!window.crDataset) return 'Veri seti yalnızca masaüstü uygulamasında saklanabilir.';
@@ -67,27 +45,24 @@ export default function TrainingDatasetPanel({
   samples: CardVisualSample[];
   knownCardKeys: ReadonlySet<string>;
 }) {
-  const [records, setRecords] = useState<DatasetImageRecord[]>([]);
-  const [images, setImages] = useState<Map<string, Uint8Array>>(() => new Map());
+  const dataset = useSyncExternalStore(datasetStore.subscribe, datasetStore.getSnapshot, datasetStore.getSnapshot);
+  const { records, images } = dataset;
   const [excluded, setExcluded] = useState<DatasetExclusion[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [storeLoaded, setStoreLoaded] = useState(false);
+  const storeLoaded = dataset.loaded;
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const loaded = await loadStoredDataset(window.crDataset?.readStore);
+        const loaded = await datasetStore.load(window.crDataset?.readStore);
         if (cancelled) return;
         if (loaded.error) { setMessage(loaded.error); return; }
-        setRecords(loaded.records);
-        setImages(loaded.images);
         if (loaded.message) setMessage(loaded.message);
       } catch (error) {
         if (!cancelled) setMessage(`Kayıtlı veri seti yüklenemedi: ${String(error)}`);
       } finally {
-        if (!cancelled) setStoreLoaded(true);
       }
     })();
     return () => { cancelled = true; };
@@ -120,8 +95,7 @@ export default function TrainingDatasetPanel({
         const bytes = images.get(record.id) ?? built.images.get(record.id);
         if (bytes) nextImages.set(record.id, bytes);
       }
-      setRecords(merged.records);
-      setImages(nextImages);
+      datasetStore.replace(merged.records, nextImages);
       setExcluded(built.excluded);
       const persistError = await persistDataset(merged.records, nextImages);
       setMessage([
@@ -158,35 +132,8 @@ export default function TrainingDatasetPanel({
     if (!window.crDataset) { setMessage('İçe aktarma yalnızca masaüstü uygulamasında kullanılabilir.'); return; }
     setBusy(true);
     try {
-      const opened = await window.crDataset.openPackage();
-      if (opened.cancelled) { setMessage('İçe aktarma iptal edildi.'); return; }
-      if (opened.error || !opened.base64) { setMessage(`Paket açılamadı: ${opened.error ?? 'Boş dosya'}`); return; }
-      const bytes = base64ToBytes(opened.base64);
-      if (!bytes) { setMessage('Paket dosyası okunamadı.'); return; }
-      const parsed = await parseDatasetPackage(bytes);
-      if (parsed.errors.length) {
-        setMessage(`Paket reddedildi; mevcut veriler korundu: ${parsed.errors.join(' ')}`);
-        return;
-      }
-      const merged = mergeDatasetRecords(records, parsed.records);
-      if (merged.errors.length) {
-        setMessage(`Paket birleştirilmedi; mevcut veriler korundu: ${merged.errors.join(' ')}`);
-        return;
-      }
-      const nextImages = new Map(images);
-      for (const record of parsed.records) {
-        const image = parsed.images.get(record.id);
-        if (image) nextImages.set(record.id, image);
-      }
-      setRecords(merged.records);
-      setImages(nextImages);
-      setExcluded([]);
-      const persistError = await persistDataset(merged.records, nextImages);
-      setMessage([
-        `${opened.fileName ?? 'Paket'} doğrulandı: ${merged.added} yeni kayıt eklendi, ${merged.skipped} tekrar atlandı.`,
-        parsed.warnings.length ? parsed.warnings.join(' ') : '',
-        persistError ? `Cihaza kaydedilemedi: ${persistError}` : ''
-      ].filter(Boolean).join(' '));
+      const result = await datasetStore.importPackage(window.crDataset.openPackage, async (nextRecords, nextImages) => persistDataset(nextRecords, nextImages));
+      setMessage(result.error ?? result.message ?? '');
     } catch (error) {
       setMessage(`İçe aktarma başarısız: ${String(error)}`);
     } finally {

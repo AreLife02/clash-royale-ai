@@ -10,5 +10,7 @@ contextBridge.exposeInMainWorld('crDataset', {
   savePackage: (suggestedName: string, base64: string) => ipcRenderer.invoke('dataset:save-package', suggestedName, base64),
   openPackage: () => ipcRenderer.invoke('dataset:open-package'),
   readStore: () => ipcRenderer.invoke('dataset:read-store'),
-  writeStore: (base64: string) => ipcRenderer.invoke('dataset:write-store', base64)
+  writeStore: (base64: string) => ipcRenderer.invoke('dataset:write-store', base64),
+  readSamples: () => ipcRenderer.invoke('dataset:read-samples'),
+  writeSamples: (json: string) => ipcRenderer.invoke('dataset:write-samples', json)
 });
