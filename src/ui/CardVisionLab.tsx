@@ -6,6 +6,7 @@ import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
 import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { appendCardVisualSample } from '../learning/sample-storage';
+import { buildCardImageDataset } from '../learning/image-dataset';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
@@ -44,9 +45,11 @@ function timestampLabel(timestampMs: number): string {
 }
 
 export default function CardVisionLab({
-  frames, selectedFrame, existingEvents, onVerifiedEvent, analysisScopeKey, videoSessionKey
+  frames, allFrames, frameSessionId, selectedFrame, existingEvents, onVerifiedEvent, analysisScopeKey, videoSessionKey
 }: {
   frames: Frame[];
+  allFrames: Array<{ fileName: string; timestampMs: number }>;
+  frameSessionId: string;
   selectedFrame: Frame | null;
   existingEvents: ReplayEvent[];
   onVerifiedEvent: (event: ReplayEvent) => void;
@@ -79,6 +82,7 @@ export default function CardVisionLab({
   const [elixirBefore, setElixirBefore] = useState('');
   const [busy, setBusy] = useState(false);
   const [savingSample, setSavingSample] = useState(false);
+  const [exportingDataset, setExportingDataset] = useState(false);
   const savingSampleRef = useRef(false);
   const [message, setMessage] = useState('');
   const analysisRunRef = useRef(0);
@@ -143,6 +147,84 @@ export default function CardVisionLab({
     anchor.download = `clash-royale-review-history.${format}`;
     anchor.click();
     URL.revokeObjectURL(url);
+  }
+  async function exportReviewedDataset() {
+    if (!window.crReplay?.exportReviewedDataset) {
+      setMessage('Veri seti dışa aktarma yalnızca masaüstü uygulamasında kullanılabilir.');
+      return;
+    }
+    if (!frameSessionId || !/^[a-f0-9]{64}$/i.test(videoSessionKey)) {
+      setMessage('Bu oturumun yerel video kimliği doğrulanamadı. Videoyu yeniden çıkar.');
+      return;
+    }
+    setExportingDataset(true);
+    try {
+      const currentVideoDecisions = decisions.filter(decision => {
+        if (!decision.sourceId || !decision.matchId || !decision.player || !decision.fileName) return false;
+        const key = createReviewFrameKey({
+          videoId: videoSessionKey, sourceId: decision.sourceId, matchId: decision.matchId,
+          player: decision.player, timestampMs: decision.timestampMs, fileName: decision.fileName
+        });
+        return decision.frameKey === key && latestReviewDecision(decisions, key) === decision;
+      });
+      const frameIdentity = (fileName: string, timestampMs: number) => fileName + '::' + timestampMs;
+      const duplicateFrames = new Set<string>();
+      const decisionByFrame = new Map<string, ReviewDecision>();
+      for (const decision of currentVideoDecisions) {
+        const key = frameIdentity(decision.fileName!, decision.timestampMs);
+        if (decisionByFrame.has(key)) duplicateFrames.add(key);
+        else decisionByFrame.set(key, decision);
+      }
+      for (const key of duplicateFrames) decisionByFrame.delete(key);
+      const eligibleDecisions = currentVideoDecisions.filter(decision =>
+        !duplicateFrames.has(frameIdentity(decision.fileName!, decision.timestampMs))
+      );
+      const approvedEvents = existingEvents.filter(event =>
+        event.annotation === 'human-verified' && eligibleDecisions.some(decision =>
+          decision.decision === 'verified' && decision.eventId === event.id &&
+          decision.cardKey === event.cardKey && decision.sourceId === event.sourceId &&
+          decision.matchId === event.matchId && decision.player === event.player &&
+          decision.timestampMs === event.timestampMs
+        )
+      );
+      const framesForDataset = allFrames.map(frame => {
+        const decision = decisionByFrame.get(frameIdentity(frame.fileName, frame.timestampMs));
+        return {
+          id: videoSessionKey + ':' + frame.fileName,
+          sourceId: decision?.sourceId ?? sourceId,
+          matchId: decision?.matchId ?? matchId.trim(),
+          player: decision?.player ?? player,
+          videoId: videoSessionKey,
+          timestampMs: frame.timestampMs,
+          imagePath: frame.fileName
+        };
+      });
+      const dataset = buildCardImageDataset(replaySources, approvedEvents, framesForDataset);
+      if (!dataset.examples.length) {
+        setMessage('Bu videoda dışa aktarılabilecek güncel insan onaylı kart görüntüsü bulunamadı.');
+        return;
+      }
+      const result = await window.crReplay.exportReviewedDataset({
+        sessionId: frameSessionId, videoId: videoSessionKey,
+        examples: dataset.examples.map(example => ({
+          frameId: example.id, fileName: example.imagePath, timestampMs: example.timestampMs,
+          sourceId: example.sourceId, matchId: example.matchId, player: example.player,
+          cardKey: example.cardKey, eventId: example.eventId,
+          ...(example.elixirBefore === undefined ? {} : { elixirBefore: example.elixirBefore })
+        })),
+        excluded: dataset.excluded
+      });
+      if (result.cancelled) setMessage('Veri seti dışa aktarma iptal edildi.');
+      else if (result.error) setMessage(result.error);
+      else if (result.outputDirectory) {
+        const classes = Object.entries(result.classCounts ?? {}).map(([key, count]) => key + ': ' + count).join(', ');
+        setMessage((result.exportedCount ?? 0) + ' insan onaylı görüntü dışa aktarıldı. Sınıflar: ' + classes + '. Klasör: ' + result.outputDirectory);
+      }
+    } catch (error) {
+      setMessage('Veri seti dışa aktarılamadı: ' + String(error).slice(0, 180));
+    } finally {
+      setExportingDataset(false);
+    }
   }
   async function saveLabelledSample() {
     if (savingSampleRef.current) return;
@@ -294,6 +376,7 @@ export default function CardVisionLab({
       <div className="vision-actions">
         <button type="button" onClick={saveLabelledSample} disabled={busy || savingSample || !selectedFrame?.dataUrl || activeRegion !== 'hand'}>Seçili kareyi bu kart olarak etiketle</button>
         <button type="button" onClick={analyzeFrames} disabled={busy || savingSample || !frames.some(frame => frame.dataUrl)}>Yüklü kareleri karşılaştır</button>
+        <button type="button" onClick={exportReviewedDataset} disabled={exportingDataset || busy || !frameSessionId || !allFrames.length}>{exportingDataset ? 'Veri seti hazırlanıyor...' : 'Onaylı görüntü veri setini dışa aktar'}</button>
       </div>
       {message && <p className="vision-message">{message}</p>}
       {samples.length > 0 && (
