@@ -131,7 +131,7 @@ export function buildReplayTrainingDataset(
     eventRecordsById.set(event.id, records);
   }
   const conflictingEventIds = new Set<string>();
-  for (const records of eventRecordsById.values()) {
+  for (const [eventId, records] of eventRecordsById) {
     if (records.some(record => !sameReplayEvent(record, records[0]))) conflictingEventIds.add(eventId);
   }
 
