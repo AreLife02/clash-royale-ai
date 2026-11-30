@@ -5,8 +5,10 @@ export type ReviewedFrameAsset = {
   sourceId: string;
   matchId: string;
   player: 'blue' | 'red';
-  /** SHA-256 identity of the locally processed video, not the public source catalogue ID. */
+  /** Canonical source video ID used to prevent train/test leakage across aliases. */
   videoId: string;
+  /** SHA-256 of the exact local file used to extract this frame. */
+  sourceVideoSha256: string;
   timestampMs: number;
   imagePath: string;
 };
@@ -31,7 +33,7 @@ export function buildCardImageDataset(
   events: ReplayEvent[],
   frames: ReviewedFrameAsset[]
 ): CardImageDataset {
-  const knownSources = new Set(sources.map(source => source.id));
+  const sourceById = new Map(sources.map(source => [source.id, source]));
   const eventsByFrame = new Map<string, ReplayEvent[]>();
   for (const event of events) {
     if (!event || event.type !== 'card-play' || event.annotation !== 'human-verified' ||
@@ -46,13 +48,15 @@ export function buildCardImageDataset(
   const excluded: CardImageDataset['excluded'] = [];
   const seen = new Set<string>();
   for (const frame of frames) {
+    const source = sourceById.get(frame.sourceId);
     const key = JSON.stringify([frame.sourceId, frame.matchId, frame.player, frame.timestampMs]);
     const matches = eventsByFrame.get(key) ?? [];
     let reason = '';
     if (!frame.id.trim()) reason = 'missing-frame-id';
-    else if (!knownSources.has(frame.sourceId)) reason = 'unknown-source';
+    else if (!source) reason = 'unknown-source';
     else if (!frame.matchId.trim()) reason = 'missing-match-id';
-    else if (!frame.videoId.trim()) reason = 'missing-local-video-identity';
+    else if (!frame.videoId.trim() || frame.videoId !== source.videoId) reason = 'source-video-identity-mismatch';
+    else if (!/^[a-f0-9]{64}$/i.test(frame.sourceVideoSha256)) reason = 'invalid-local-video-sha256';
     else if (!frame.imagePath.trim()) reason = 'missing-image-path';
     else if (!Number.isSafeInteger(frame.timestampMs) || frame.timestampMs < 0) reason = 'invalid-timestamp';
     else if (matches.length === 0) reason = 'no-exact-human-verified-card-label';
@@ -76,7 +80,7 @@ export function buildCardImageDataset(
 
 export type VideoDatasetSplit = { train: CardImageExample[]; test: CardImageExample[]; trainVideos: string[]; testVideos: string[] };
 
-/** Deterministic source-video split: all frames from one local video stay in one partition. */
+/** Deterministic canonical-source-video split: aliases of the same video stay in one partition. */
 export function splitDatasetByVideo(dataset: CardImageDataset, testVideoIds: string[]): VideoDatasetSplit {
   const testSet = new Set(testVideoIds);
   const allVideos = [...new Set(dataset.examples.map(example => example.videoId))].sort();
