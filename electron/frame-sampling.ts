@@ -2,6 +2,8 @@ export const FRAME_INTERVAL_OPTIONS = [2, 5, 10] as const;
 export type FrameIntervalSeconds = typeof FRAME_INTERVAL_OPTIONS[number];
 export const DEFAULT_FRAME_INTERVAL_SECONDS: FrameIntervalSeconds = 5;
 export const MAX_EXTRACTED_FRAMES = 900;
+/** Passthrough output sync works on FFmpeg 4.4 and newer while preserving input PTS. */
+export const VFR_OUTPUT_SYNC_ARGS = ['-vsync', '0'] as const;
 
 /** Restricts renderer input to supported, predictable extraction intervals. */
 export function resolveFrameIntervalSeconds(value: unknown): FrameIntervalSeconds {
