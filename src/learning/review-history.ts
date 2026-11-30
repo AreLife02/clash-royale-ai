@@ -5,15 +5,29 @@ export type ReviewDecision = {
   cardKey?: string; suggestedCardKey?: string; eventId?: string; elixirBefore?: number;
 };
 
+function compareDecisionTime(left: ReviewDecision, right: ReviewDecision): number {
+  const leftTime = Date.parse(left.updatedAt);
+  const rightTime = Date.parse(right.updatedAt);
+  if (Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime !== rightTime) return leftTime - rightTime;
+  return left.updatedAt.localeCompare(right.updatedAt);
+}
+
+function sameReviewDecision(left: ReviewDecision, right: ReviewDecision): boolean {
+  const fields: (keyof ReviewDecision)[] = ['id', 'frameKey', 'timestampMs', 'decision', 'updatedAt', 'sourceId', 'matchId', 'player', 'fileName', 'videoId', 'cardKey', 'suggestedCardKey', 'eventId', 'elixirBefore'];
+  return fields.every(field => left[field] === right[field]);
+}
+
 export function appendReviewDecision(history: ReviewDecision[], decision: ReviewDecision): ReviewDecision[] {
   if (!decision.id || !decision.frameKey || !Number.isFinite(decision.timestampMs) || decision.timestampMs < 0) throw new Error('İnceleme kaydı için kimlik, kare anahtarı ve geçerli zaman damgası gerekli.');
   if (history.some(item => item.id === decision.id)) return history;
-  return [...history, decision].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id.localeCompare(b.id));
+  return [...history, decision].sort((a, b) => compareDecisionTime(a, b) || a.id.localeCompare(b.id));
 }
 
 export function latestReviewDecision(history: ReviewDecision[], frameKey: string): ReviewDecision | undefined {
-  for (let index = history.length - 1; index >= 0; index -= 1) if (history[index].frameKey === frameKey) return history[index];
-  return undefined;
+  return history.filter(item => item.frameKey === frameKey).reduce<ReviewDecision | undefined>(
+    (latest, item) => !latest || compareDecisionTime(item, latest) >= 0 ? item : latest,
+    undefined
+  );
 }
 
 export function serializeReviewHistory(history: ReviewDecision[], exportedAt = new Date().toISOString()): string {
@@ -108,19 +122,19 @@ export function importReviewHistory(raw: string, existing: ReviewDecision[]): Re
   for (const item of normalized) {
     const previousIncoming = incoming.get(item.id);
     if (previousIncoming) {
-      if (JSON.stringify(previousIncoming) !== JSON.stringify(item)) errors.push(`Dosya içinde çakışan kayıt kimliği: ${item.id}`);
+      if (!sameReviewDecision(previousIncoming, item)) errors.push(`Dosya içinde çakışan kayıt kimliği: ${item.id}`);
       else skipped += 1;
       continue;
     }
     incoming.set(item.id, item);
     const previous = byId.get(item.id);
     if (previous) {
-      if (JSON.stringify(previous) !== JSON.stringify(item)) errors.push(`Mevcut geçmişle çakışan kayıt kimliği: ${item.id}`);
+      if (!sameReviewDecision(previous, item)) errors.push(`Mevcut geçmişle çakışan kayıt kimliği: ${item.id}`);
       else skipped += 1;
     }
   }
   if (errors.length) return { decisions: existing, errors, added: 0, skipped: 0 };
   const additions = [...incoming.values()].filter(item => !byId.has(item.id));
-  const decisions = [...normalizedExisting, ...additions].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt) || a.id.localeCompare(b.id));
+  const decisions = [...normalizedExisting, ...additions].sort((a, b) => compareDecisionTime(a, b) || a.id.localeCompare(b.id));
   return { decisions, errors: [], added: additions.length, skipped };
 }
