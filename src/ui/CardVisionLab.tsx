@@ -6,7 +6,7 @@ import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
 import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { classifyCard, DEFAULT_CLASSIFIER_THRESHOLDS, type CardClassification } from '../learning/card-classifier';
-import { classifySlotFeature, evaluateHandSlots, pickFrameGuess, preselectedCardKey, REASON_LABELS, STATUS_LABELS, type FrameGuess, type SlotEvaluation } from '../learning/frame-recognition';
+import { classifySlotFeature, evaluateHandSlots, machineSuggestedCardKey, pickFrameGuess, preselectedCardKey, reviewSuggestionMatches, REASON_LABELS, STATUS_LABELS, type FrameGuess, type SlotEvaluation } from '../learning/frame-recognition';
 import { appendCardVisualSample } from '../learning/sample-storage';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
@@ -237,7 +237,7 @@ export default function CardVisionLab({
   /** Machine guess kept only as provenance; "unknown" results never produce a card. */
   function suggestedCardKey(prediction: Prediction): string | undefined {
     // Machine provenance must come only from the abstaining classifier, never raw nearest matches.
-    return prediction.guess?.cardKey;
+    return machineSuggestedCardKey(prediction.guess);
   }
   /** Only a confident guess is pre-selected. Uncertain guesses require an explicit human choice. */
   function preselectedFor(prediction: Prediction): string | undefined {
@@ -439,8 +439,8 @@ export default function CardVisionLab({
                     <label>Doğru kartı seç / öneriyi düzelt
                       <select value={selectedCard} onChange={event => setSelectedCards(current => ({ ...current, [prediction.fileName]: event.target.value }))}>
                         {!selectedCard && <option value="" disabled>Güvenli öneri yok — kartı kendin seç</option>}
-                        {(prediction.slotMatches ?? []).filter(slot => slot.classification.status !== 'unknown' && slot.classification.cardKey && slot.matches.length).map(slot => <optgroup key={slot.slotIndex} label={`${slot.slotIndex + 1}. yuva · ${STATUS_LABELS[slot.classification.status]}`}>{slot.matches.map(match => <option key={`${slot.slotIndex}-${match.cardKey}`} value={match.cardKey}>{cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey} ({percent(match.similarity)})</option>)}</optgroup>)}
-                        {prediction.wholeHandClassification && prediction.wholeHandClassification.status !== 'unknown' && prediction.wholeHandClassification.cardKey && prediction.matches.length > 0 && <optgroup label={`Eski tam el · ${STATUS_LABELS[prediction.wholeHandClassification.status]}`}>{prediction.matches.map(match => <option key={`whole-${match.cardKey}`} value={match.cardKey}>{cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey} ({percent(match.similarity)})</option>)}</optgroup>}
+                        {(prediction.slotMatches ?? []).map(slot => <>{reviewSuggestionMatches(slot.matches, slot.classification).length > 0 && <optgroup key={slot.slotIndex} label={`${slot.slotIndex + 1}. yuva · ${STATUS_LABELS[slot.classification.status]}`}>{reviewSuggestionMatches(slot.matches, slot.classification).map(match => <option key={`${slot.slotIndex}-${match.cardKey}`} value={match.cardKey}>{cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey} ({percent(match.similarity)})</option>)}</optgroup>}</>)
+                        {reviewSuggestionMatches(prediction.matches, prediction.wholeHandClassification).length > 0 && <optgroup label={`Eski tam el · ${STATUS_LABELS[prediction.wholeHandClassification.status]}`}>{reviewSuggestionMatches(prediction.matches, prediction.wholeHandClassification).map(match => <option key={`whole-${match.cardKey}`} value={match.cardKey}>{cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey} ({percent(match.similarity)})</option>)}</optgroup>}
                         <optgroup label="Kartı elle seç">{availableCards.map(card => <option key={`manual-${card.key}`} value={card.key}>{card.name}</option>)}</optgroup>
                       </select>
                     </label>
