@@ -19,6 +19,29 @@ declare global {
         dataUrl?: string;
         error?: string;
       }>;
+      exportReviewedDataset: (request: {
+        sessionId: string;
+        videoId: string;
+        examples: Array<{
+          frameId: string;
+          fileName: string;
+          timestampMs: number;
+          sourceId: string;
+          matchId: string;
+          player: 'blue' | 'red';
+          cardKey: string;
+          eventId: string;
+          elixirBefore?: number;
+        }>;
+        excluded: Array<{ frameId: string; reason: string }>;
+      }) => Promise<{
+        cancelled?: boolean;
+        outputDirectory?: string;
+        exportedCount?: number;
+        excludedCount?: number;
+        classCounts?: Record<string, number>;
+        error?: string;
+      }>;
     };
   }
 }
