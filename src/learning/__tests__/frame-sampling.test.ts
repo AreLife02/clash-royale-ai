@@ -25,7 +25,7 @@ describe('replay frame sampling', () => {
     expect(parseSelectedFrameTimestamps([
       '[Parsed_showinfo_1 @ 000001aabbcc] n: 0 pts: 0 pts_time:1.11111e-05',
       '[Parsed_showinfo_1 @ 000001aabbcc] n: 1 pts: 1 pts_time:1.25e+1'
-    ].join('\n')).toEqual([0, 12500]);
+    ].join('\n'))).toEqual([0, 12500]);
   });
 
   it('ignores metadata pts_time values and parses only actual showinfo frame records', () => {
