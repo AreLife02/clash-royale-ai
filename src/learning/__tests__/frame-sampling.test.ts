@@ -29,7 +29,7 @@ describe('replay frame sampling', () => {
   it('scales the FFmpeg timeout to long source videos while keeping a safe bound', () => {
     expect(extractionTimeoutMs(60)).toBe(180_000);
     expect(extractionTimeoutMs(5_554)).toBe(1_508_500);
-    expect(extractionTimeoutMs(Number.NaN)).toBe(600_000);
+    expect(extractionTimeoutMs(Number.NaN)).toBe(1_800_000);
     expect(extractionTimeoutMs(1_000_000)).toBe(3_600_000);
   });
 
