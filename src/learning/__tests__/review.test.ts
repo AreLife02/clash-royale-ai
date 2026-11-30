@@ -67,4 +67,21 @@ describe('human-reviewed card events', () => {
   expect(importReviewHistory(raw, [local]).errors).toContain('İnceleme geçmişi kayıt sınırını aşıyor.');
  });
 
+
+ it('bounds replay-event JSON imports and rejects unexpected event fields', () => {
+  const oversized = importReplayEvents(' '.repeat(5 * 1024 * 1024 + 1), new Set([input.sourceId]));
+  expect(oversized.events).toEqual([]);
+  expect(oversized.errors).toContain('Replay JSON dosyası izin verilen boyut sınırını aşıyor.');
+
+  const event = createVerifiedCardPlayEvent(input);
+  const injected = importReplayEvents(JSON.stringify([{ ...event, trainingApproved: true }]), new Set([input.sourceId]));
+  expect(injected.events).toEqual([]);
+  expect(injected.errors).toContain('Olay kaydı beklenmeyen alanlar içeriyor.');
+ });
+ it('rejects replay-event imports above the record-count limit', () => {
+  const oversized = importReplayEvents(JSON.stringify(Array(100_001).fill(null)), new Set([input.sourceId]));
+  expect(oversized.events).toEqual([]);
+  expect(oversized.errors).toContain('Replay olay sayısı izin verilen sınırı aşıyor.');
+ });
+
 });
