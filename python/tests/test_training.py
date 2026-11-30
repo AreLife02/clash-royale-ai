@@ -65,6 +65,8 @@ class TrainingIntegrationTests(unittest.TestCase):
             accepted = predict(checkpoint, image, threshold=0.0, margin=0.0)
             self.assertEqual(accepted["status"], "accepted")
             self.assertTrue(accepted["cardKey"]); self.assertGreaterEqual(accepted["confidence"], 0.0)
+            self.assertGreaterEqual(len(accepted["topCandidates"]), 1)
+            self.assertIn("confidence", accepted["topCandidates"][0])
             uncertain = predict(checkpoint, image, threshold=1.1, margin=0.99)
             self.assertEqual(uncertain["status"], "uncertain")
             self.assertTrue(uncertain["abstained"]); self.assertIsNone(uncertain["cardKey"])
