@@ -46,6 +46,12 @@ The "Kart değil, reddet" action records the rejection locally and does not crea
 
 The visual matcher also rejects malformed feature vectors and exposes `assessCardMatches`. The review screen preselects a card only when the visual match clears the configured similarity and separation thresholds; weak or ambiguous neighbours remain unselected for manual review. Even a strong candidate never becomes a training label automatically. Similarity is not a calibrated probability.
 
+## Human-verified dataset manifest export
+
+Card Vision Lab can export a versioned JSON manifest from the local replay event ledger and append-only review history. The builder rechecks the latest decision for each frame and requires a verified decision, a matching human-verified card-play event, the local video SHA-256, and a generated frame filename. Rejected, superseded, incomplete, or conflicting records are skipped.
+
+This export is a provenance/label manifest, not a portable image dataset: it contains frame filenames and timestamps but does not embed JPEG bytes or copy the source video. The referenced frame files remain in the app's local user-data directory. Keep the original video and frame directory together when preparing an actual image-training archive. An empty export is intentionally blocked; no synthetic examples are generated.
+
 ## Real-match validation status
 The repository currently has a small public video-reference registry but no imported, human-verified card-play dataset from actual matches. Automated tests use synthetic fixtures to verify the pipeline, not to claim real-game recognition accuracy. A real benchmark remains blocked until reviewed events are collected from multiple separate matches and their corresponding local video/frame provenance is available.
 
