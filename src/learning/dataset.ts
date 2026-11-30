@@ -95,6 +95,7 @@ export function buildReplayTrainingDataset(
         decision.elixirBefore !== event.elixirBefore ||
         typeof decision.videoId !== 'string' || !VIDEO_HASH.test(decision.videoId) ||
         typeof decision.fileName !== 'string' || !FRAME_FILE.test(decision.fileName) ||
+        !Number.isInteger(event.timestampMs) || event.timestampMs < 0 ||
         typeof event.cardKey !== 'string' || !event.cardKey.trim() ||
         typeof event.elixirBefore !== 'number' || !Number.isFinite(event.elixirBefore) ||
         event.elixirBefore < 0 || event.elixirBefore > 10) {
