@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { cardsByKey } from '../data/catalog';
+import { cards, cardsByKey } from '../data/catalog';
 import { bytesToBase64 } from '../learning/base64';
 import { buildDatasetRecords } from '../learning/dataset-build';
 import { mergeDatasetRecords, buildDatasetPackage } from '../learning/dataset-package';
@@ -11,6 +11,7 @@ import { encodeJpegCrop } from './jpeg-crop';
 import { replaySources } from '../learning/sources';
 import { buildDatasetVideoMetadata } from '../learning/dataset-metadata';
 import type { ReplaySource } from '../learning/types';
+import { assessDatasetCoverage, DEFAULT_CARD_TARGET, type CardCoverageTarget } from '../learning/coverage-manager';
 
 function cardName(key: string): string {
   return cardsByKey.get(key)?.name ?? key;
@@ -18,6 +19,13 @@ function cardName(key: string): string {
 
 function dateStamp(): string {
   return new Date().toISOString().slice(0, 10);
+}
+const COVERAGE_TARGETS_KEY = 'clash-royale-ai.dataset-coverage-targets.v1';
+function loadCoverageTargets(): Record<string, Partial<CardCoverageTarget>> {
+  try {
+    const value = JSON.parse(localStorage.getItem(COVERAGE_TARGETS_KEY) ?? '{}');
+    return value && typeof value === 'object' ? value : {};
+  } catch { return {}; }
 }
 
 /** UI guard kept pure so the delayed-store-loading behavior can be regression-tested. */
@@ -68,6 +76,7 @@ export default function TrainingDatasetPanel({
   const [excluded, setExcluded] = useState<DatasetExclusion[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [coverageTargets, setCoverageTargets] = useState<Record<string, Partial<CardCoverageTarget>>>(loadCoverageTargets);
   const storeLoaded = dataset.loaded;
 
   useEffect(() => {
@@ -87,7 +96,17 @@ export default function TrainingDatasetPanel({
   }, []);
 
   const quality = useMemo(() => assessDatasetQuality(records, excluded), [records, excluded]);
+  const coverage = useMemo(() => assessDatasetCoverage(records, cards, availableSources, { targets: coverageTargets }), [records, availableSources, coverageTargets]);
   const split = useMemo(() => splitDatasetByVideo(records), [records]);
+
+  function updateCardTarget(cardKey: string, value: number) {
+    const images = Math.max(1, Math.min(10000, Math.round(value) || DEFAULT_CARD_TARGET));
+    setCoverageTargets(previous => {
+      const next = { ...previous, [cardKey]: { ...(previous[cardKey] ?? {}), images } };
+      localStorage.setItem(COVERAGE_TARGETS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
 
   async function buildFromSamples() {
     if (!storeLoaded) { setMessage('Kayıtlı veri seti yüklenmeden işlem başlatılamaz.'); return; }
@@ -221,6 +240,43 @@ export default function TrainingDatasetPanel({
           </div>
         </>
       )}
+      <div className="dataset-coverage">
+        <div className="section-title">
+          <div>
+            <h3>Dataset Coverage &amp; Quality Manager</h3>
+            <p>Katalogdaki {coverage.totalCards} kart sınıfını takip eder; yalnızca insan doğrulamalı JPEG kayıtları eğitim kapsamına alınır.</p>
+          </div>
+          <span className={coverage.ready ? 'pill coverage-ready' : 'pill coverage-incomplete'}>{coverage.sufficientCards}/{coverage.totalCards} yeterli</span>
+        </div>
+        <div className="replay-stats">
+          <div><strong>{coverage.approvedSamples}</strong><span>Onaylı örnek</span></div>
+          <div><strong>{coverage.diversity.videos}</strong><span>Farklı video</span></div>
+          <div><strong>{coverage.diversity.matches}</strong><span>Farklı maç</span></div>
+          <div><strong>{coverage.diversity.players}</strong><span>Oyuncu kaynağı</span></div>
+          <div><strong>{coverage.diversity.decks}</strong><span>Deste/arketip</span></div>
+        </div>
+        <p className={coverage.ready ? 'dataset-ready' : 'dataset-blocker'}>
+          {coverage.ready ? 'Dataset hedefleri ve temel çeşitlilik koşulları karşılandı; eğitim öncesi held-out kalite kontrolü yine gereklidir.' : `Eğitime hazır değil: ${coverage.blockers.join(' ')}`}
+        </p>
+        {coverage.priorityCards.length > 0 && <div className="dataset-priority">
+          <strong>Öncelikli veri toplama ihtiyaçları</strong>
+          <ul>{coverage.priorityCards.map(row => <li key={row.cardKey}>{row.name}: {row.totalImages}/{row.images} görüntü · {row.videoCount}/{row.videos} video · {row.matchCount}/{row.matches} maç · eksik {row.missingImages}</li>)}</ul>
+        </div>}
+        <details className="coverage-table-details">
+          <summary>Tüm kart kapsamını ve hedeflerini göster ({coverage.totalCards})</summary>
+          <div className="coverage-table" role="table" aria-label="Kart veri kapsamı">
+            {coverage.cards.map(row => <div className={`coverage-row ${row.status}`} key={row.cardKey} role="row">
+              <span role="cell"><strong>{row.name}</strong><small>{row.cardKey}</small></span>
+              <span role="cell">{row.totalImages}/{row.images} görüntü</span>
+              <span role="cell">{row.approvedSamples} onaylı</span>
+              <span role="cell">{row.videoCount} video · {row.matchCount} maç</span>
+              <label role="cell">Hedef <input aria-label={`${row.name} görüntü hedefi`} type="number" min="1" max="10000" value={row.images} onChange={event => updateCardTarget(row.cardKey, Number(event.target.value))} /></label>
+              <span role="cell" className="coverage-status">{row.status === 'sufficient' ? 'Yeterli' : row.status === 'missing' ? 'Eksik' : 'Yetersiz'}</span>
+            </div>)}
+          </div>
+        </details>
+        {coverage.duplicateGroups.length > 0 && <p className="dataset-warning">Tekrar sinyali: {coverage.duplicateGroups.length} grup bulundu ({coverage.duplicateGroups.filter(group => group.kind === 'exact-image').length} aynı JPEG, {coverage.duplicateGroups.filter(group => group.kind === 'same-frame-slot').length} aynı kare/yuva). Kayıtlar otomatik silinmez; insan incelemesi gerekir.</p>}
+      </div>
       {excluded.length > 0 && (
         <div className="dataset-exclusions">
           <strong>Veri setine girmeyen örnekler</strong>
