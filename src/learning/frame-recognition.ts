@@ -109,3 +109,18 @@ export function evaluateHandSlots(
     };
   });
 }
+
+/** Raw nearest-neighbour rankings are review hints only when the abstaining classifier returned a card. */
+export function reviewSuggestionMatches<T extends { cardKey: string }>(
+  matches: T[],
+  classification: CardClassification | undefined
+): T[] {
+  return classification && classification.status !== 'unknown' && classification.cardKey
+    ? matches
+    : [];
+}
+
+/** Machine provenance must never be reconstructed from raw nearest-neighbour rankings. */
+export function machineSuggestedCardKey(guess: FrameGuess | undefined): string | undefined {
+  return guess?.cardKey;
+}
