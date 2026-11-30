@@ -12,10 +12,10 @@ export function resolveFrameIntervalSeconds(value: unknown): FrameIntervalSecond
     : DEFAULT_FRAME_INTERVAL_SECONDS;
 }
 
-/** Parses the original input PTS timestamps emitted by FFmpeg's showinfo filter. */
+/** Parses only per-frame showinfo records, never arbitrary metadata containing a pts_time token. */
 export function parseSelectedFrameTimestamps(stderr: string): number[] {
   const timestamps: number[] = [];
-  const pattern = /pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(?=\s|$)/g;
+  const pattern = /^\\[Parsed_showinfo_\\d+(?:\\s+@\\s+[^\\]]+)?\\]\\s+n:\\s*\\d+\\b.*?\\bpts_time:([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?)(?=\\s|$)/gm;
   for (const match of stderr.matchAll(pattern)) {
     const seconds = Number(match[1]);
     if (Number.isFinite(seconds) && seconds >= 0) timestamps.push(Math.round(seconds * 1000));
@@ -64,9 +64,9 @@ export function describeExtractionFailure(error: unknown): ExtractionFailure {
     return { kind: 'output-too-large', message: 'FFmpeg beklenenden fazla çıktı üretti; kare çıkarımı durduruldu.' };
   }
   const stderrLines = typeof info.stderr === 'string'
-    ? info.stderr.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+    ? info.stderr.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean)
     : [];
   const detail = stderrLines.slice(-2).join(' ') ||
-    (typeof info.message === 'string' ? info.message.split(/\r?\n/)[0] : 'bilinmeyen hata');
+    (typeof info.message === 'string' ? info.message.split(/\\r?\\n/)[0] : 'bilinmeyen hata');
   return { kind: 'failed', message: `Video işlenemedi: ${detail.slice(0, 240)}` };
 }
