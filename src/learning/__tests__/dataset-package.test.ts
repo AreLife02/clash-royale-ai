@@ -145,6 +145,24 @@ describe('dataset merge', () => {
     expect(second.records).toHaveLength(2);
   });
 
+  it('replaces a human-corrected crop for the same card and frame slot', async () => {
+    const { records } = await buildRecords();
+    const existing = [records[0]];
+    const corrected: DatasetImageRecord = {
+      ...records[0],
+      id: 'e'.repeat(32),
+      crop: { ...records[0].crop, x: records[0].crop.x + 0.01 },
+      pixelCrop: { ...records[0].pixelCrop, x: records[0].pixelCrop.x + 10 },
+      imageFile: `images/${'e'.repeat(32)}.jpg`,
+      imageSha256: 'd'.repeat(64)
+    };
+    const merged = mergeDatasetRecords(existing, [corrected]);
+    expect(merged.errors).toEqual([]);
+    expect(merged.added).toBe(0);
+    expect(merged.replaced).toBe(1);
+    expect(merged.records).toEqual([corrected]);
+  });
+
   it('keeps existing data untouched when the same frame and slot has another label', async () => {
     const { records } = await buildRecords();
     const existing = [records[0]];
