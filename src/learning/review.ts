@@ -12,7 +12,7 @@ export type ReviewFrameKeyInput = {
 export function createReviewFrameKey(input: ReviewFrameKeyInput): string {
   return JSON.stringify([
     input.videoId, input.sourceId, input.matchId.trim(),
-    input.player, input.timestampMs, input.fileName
+    input.player, input.timestampMs
   ]);
 }
 
