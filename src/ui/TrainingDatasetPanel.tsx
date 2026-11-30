@@ -144,7 +144,7 @@ export default function TrainingDatasetPanel({
         if (!persistError) setExcluded(built.excluded);
         setMessage(persistError
           ? `Yeni görüntü kayıtları oluşturuldu ancak kaydedilemedi; mevcut veri seti korundu. Cihaza kaydedilemedi: ${persistError}`
-          : `${built.records.length} yeni görüntü kaydı oluşturuldu, ${merged.skipped} tekrar atlandı, ${built.excluded.length} örnek hariç tutuldu.`);
+          : `${merged.added} yeni görüntü kaydı eklendi, ${merged.replaced} düzeltilmiş kırpma güncellendi, ${merged.skipped} tekrar atlandı, ${built.excluded.length} örnek hariç tutuldu.`);
       });
     } catch (error) {
       setMessage(`Veri seti oluşturulamadı: ${String(error)}`);
