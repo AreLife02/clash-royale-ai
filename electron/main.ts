@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { hashVideoFile } from './video-identity';
 import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, VFR_OUTPUT_SYNC_ARGS, alignFrameTimestamps, describeExtractionFailure, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from './frame-sampling';
 import { promisify } from 'node:util';
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const execFileAsync = promisify(execFile);
@@ -82,6 +82,114 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
   }
 }
 
+type DatasetExportExample = {
+  frameId: string;
+  fileName: string;
+  timestampMs: number;
+  sourceId: string;
+  matchId: string;
+  player: 'blue' | 'red';
+  cardKey: string;
+  eventId: string;
+  elixirBefore?: number;
+};
+
+async function exportReviewedDataset(request: unknown) {
+  if (!request || typeof request !== 'object') return { error: 'Veri seti dışa aktarma isteği geçersiz.' };
+  const input = request as Record<string, unknown>;
+  const sessionId = input.sessionId;
+  const videoId = input.videoId;
+  const rawExamples = input.examples;
+  const rawExcluded = input.excluded;
+  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId) ||
+      typeof videoId !== 'string' || !/^[a-f0-9]{64}$/i.test(videoId) ||
+      !Array.isArray(rawExamples) || rawExamples.length > MAX_EXTRACTED_FRAMES ||
+      !Array.isArray(rawExcluded) || rawExcluded.length > MAX_EXTRACTED_FRAMES) {
+    return { error: 'Veri seti kimliği veya kare listesi geçersiz.' };
+  }
+
+  const examples: DatasetExportExample[] = [];
+  for (const value of rawExamples) {
+    if (!value || typeof value !== 'object') return { error: 'Veri setinde geçersiz örnek bulundu.' };
+    const item = value as Record<string, unknown>;
+    if (typeof item.frameId !== 'string' || !item.frameId.trim() ||
+        typeof item.fileName !== 'string' || !FRAME_NAME.test(item.fileName) ||
+        !Number.isSafeInteger(item.timestampMs) || (item.timestampMs as number) < 0 ||
+        typeof item.sourceId !== 'string' || !item.sourceId.trim() ||
+        typeof item.matchId !== 'string' || !item.matchId.trim() ||
+        (item.player !== 'blue' && item.player !== 'red') ||
+        typeof item.cardKey !== 'string' || !item.cardKey.trim() ||
+        typeof item.eventId !== 'string' || !item.eventId.trim() ||
+        (item.elixirBefore !== undefined &&
+          (typeof item.elixirBefore !== 'number' || !Number.isFinite(item.elixirBefore) || item.elixirBefore < 0 || item.elixirBefore > 10))) {
+      return { error: 'Veri setinde doğrulanmamış veya eksik örnek bilgisi bulundu.' };
+    }
+    examples.push(item as DatasetExportExample);
+  }
+  if (!examples.length) return { error: 'Dışa aktarılabilecek insan onaylı görüntü bulunamadı.' };
+
+  const destination = await dialog.showOpenDialog({
+    title: 'Eğitim veri setinin kaydedileceği klasörü seç',
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (destination.canceled || !destination.filePaths[0]) return { cancelled: true };
+
+  const folderName = `clash-royale-card-dataset-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  const outputDirectory = path.join(destination.filePaths[0], folderName);
+  const imagesDirectory = path.join(outputDirectory, 'images');
+  await mkdir(outputDirectory);
+  await mkdir(imagesDirectory);
+
+  const excluded = rawExcluded.flatMap(value => {
+    if (!value || typeof value !== 'object') return [];
+    const item = value as Record<string, unknown>;
+    return typeof item.frameId === 'string' && typeof item.reason === 'string'
+      ? [{ frameId: item.frameId, reason: item.reason }]
+      : [];
+  });
+  const exportedExamples: Array<Omit<DatasetExportExample, 'fileName' | 'frameId'> & { imagePath: string; sourceFrame: string }> = [];
+  const sourceDirectory = path.resolve(app.getPath('userData'), 'replay-frames', sessionId);
+  for (const [index, example] of examples.entries()) {
+    const sourcePath = path.resolve(sourceDirectory, example.fileName);
+    if (!sourcePath.startsWith(sourceDirectory + path.sep)) {
+      excluded.push({ frameId: example.frameId, reason: 'invalid-image-path' });
+      continue;
+    }
+    const imageName = `frame-${String(index + 1).padStart(6, '0')}.jpg`;
+    try {
+      await copyFile(sourcePath, path.join(imagesDirectory, imageName));
+      const { fileName, frameId, ...metadata } = example;
+      exportedExamples.push({ ...metadata, imagePath: `images/${imageName}`, sourceFrame: fileName });
+    } catch {
+      excluded.push({ frameId: example.frameId, reason: 'missing-image-file' });
+    }
+  }
+
+  if (!exportedExamples.length) {
+    await rm(outputDirectory, { recursive: true, force: true });
+    return { error: 'İnsan onaylı kareler bu oturumda bulunamadı. Videoyu yeniden çıkarıp tekrar dene.' };
+  }
+
+  const classCounts = Object.fromEntries(
+    [...new Set(exportedExamples.map(example => example.cardKey))].sort().map(cardKey => [
+      cardKey, exportedExamples.filter(example => example.cardKey === cardKey).length
+    ])
+  );
+  const manifest = {
+    schemaVersion: 1,
+    datasetType: 'clash-royale-human-verified-card-images',
+    createdAt: new Date().toISOString(),
+    sourceVideoSha256: videoId,
+    imageFormat: 'jpeg',
+    exampleCount: exportedExamples.length,
+    classCounts,
+    examples: exportedExamples,
+    excluded
+  };
+  await writeFile(path.join(outputDirectory, 'dataset.json'), JSON.stringify(manifest, null, 2), 'utf8');
+  return { cancelled: false, outputDirectory, exportedCount: exportedExamples.length, excludedCount: excluded.length, classCounts };
+}
+
 async function readExtractedFrame(sessionId: string, fileName: string) {
   if (!SESSION_ID.test(sessionId) || !FRAME_NAME.test(fileName)) {
     return { error: 'Geçersiz kare isteği.' };
@@ -138,6 +246,7 @@ function createWindow() {
 app.whenReady().then(() => {
   ipcMain.handle('replay:select-and-extract', (_event, intervalSeconds: unknown) => selectAndExtractFrames(intervalSeconds));
   ipcMain.handle('replay:read-frame', (_event, sessionId: string, fileName: string) => readExtractedFrame(sessionId, fileName));
+  ipcMain.handle('replay:export-reviewed-dataset', (_event, request: unknown) => exportReviewedDataset(request));
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
