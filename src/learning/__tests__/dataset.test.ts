@@ -59,6 +59,19 @@ describe('human-verified replay training dataset', () => {
     expect(first.dataset.examples[0].id).toBe(second.dataset.examples[0].id);
   });
 
+  it('excludes every record when the same event ID has conflicting event contents', () => {
+    const conflicting = { ...event, cardKey: 'knight' };
+    const forward = buildReplayTrainingDataset(replaySources, [event, conflicting], [decision], '2026-11-30T00:00:00.000Z');
+    const reversed = buildReplayTrainingDataset(replaySources, [conflicting, event], [decision], '2026-11-30T00:00:00.000Z');
+
+    expect(forward.dataset.examples).toEqual([]);
+    expect(reversed.dataset.examples).toEqual([]);
+    expect(forward.skipped).toBe(2);
+    expect(reversed.skipped).toBe(2);
+    expect(forward.warnings).toHaveLength(1);
+    expect(forward.warnings[0]).toContain('farklı içeriklerle');
+  });
+
   it('round-trips a versioned dataset and rejects malformed or unverified imports', () => {
     const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
     const raw = exportReplayTrainingDataset(built);
