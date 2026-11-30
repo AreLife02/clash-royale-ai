@@ -25,7 +25,7 @@ export function parseSelectedFrameTimestamps(stderr: string): number[] {
 
 /** Allow a conservative 4x-real-time decode budget plus startup headroom, capped at one hour. */
 export function extractionTimeoutMs(durationSeconds: number): number {
-  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return 10 * 60_000;
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return 30 * 60_000;
   const estimated = Math.ceil((durationSeconds * 1000) / 4) + 120_000;
   return Math.min(60 * 60_000, Math.max(180_000, estimated));
 }
