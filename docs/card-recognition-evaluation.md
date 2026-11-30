@@ -31,3 +31,10 @@ Distances are visual RGB distances, not probabilities. `DEFAULT_CLASSIFIER_THRES
 - This still sits on the 8x8 RGB baseline; it is not a trained model and does not make the matcher more accurate, only honest about when it should not answer.
 - No real evaluation numbers exist yet: they require human-labelled samples from several videos.
 - Next steps: show the status in Replay Lab (after the open hand-observation PR settles), then evaluate stronger features / a trained model with this same harness.
+
+## Replay Lab integration
+- Each analysed frame shows, per hand slot, a status badge (`Güvenli eşleşme` / `Belirsiz` / `Bilinmiyor`), the best card, its visual distance (not a probability) and the reason.
+- Only a `confident` guess is pre-selected in the review form. `uncertain` guesses are listed as suggestions but the reviewer must choose the card explicitly; `unknown` offers no card. The machine guess is still stored as `suggestedCardKey` provenance in the review history.
+- Nothing is added to replay events or training data without the existing human confirmation button. A confident match does not create an event.
+- New labelled samples record `groupId` (the video identity). Older samples have none; they are excluded from evaluation and the panel says how many.
+- "Video bazlı doğruluk değerlendirmesi" runs `evaluateHandSlots`: each slot separately, each video held out against the others. Thresholds are still the uncalibrated defaults.
