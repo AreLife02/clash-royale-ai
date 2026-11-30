@@ -10,6 +10,8 @@ export type CardVisualSample = {
   regionType?: VisionRegionType;
   /** Slot provenance for new hand samples; omitted on legacy whole-hand and non-hand samples. */
   slotIndex?: 0 | 1 | 2 | 3;
+  /** Stable source video identity used to hold out whole videos during evaluation. Absent on older samples. */
+  groupId?: string;
   id: string;
   cardKey: string;
   feature: number[];
