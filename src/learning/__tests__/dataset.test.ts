@@ -254,4 +254,32 @@ describe('human-verified replay training dataset', () => {
     expect(importReplayTrainingDataset(JSON.stringify(oversized), replaySources).dataset).toBeNull();
   });
 
+
+  it('rejects orphan source and match records instead of silently accepting unused metadata', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const orphanMatch = { ...built, matches: [...built.matches, { ...built.matches[0], id: 'orphan-match', matchId: 'orphan' }] };
+    const orphanSource = { ...built, sources: [...built.sources, { ...built.sources[0], sourceId: replaySources[1].id, sourceVideoId: replaySources[1].videoId, title: replaySources[1].title, url: replaySources[1].url }] };
+    expect(importReplayTrainingDataset(JSON.stringify(orphanMatch), replaySources).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(orphanSource), replaySources).dataset).toBeNull();
+  });
+
+  it('rejects unsafe integer timestamps and oversized external event identifiers', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const unsafeTimestamp = JSON.parse(exportReplayTrainingDataset(built));
+    unsafeTimestamp.examples[0].timestampMs = Number.MAX_SAFE_INTEGER + 1;
+    expect(importReplayTrainingDataset(JSON.stringify(unsafeTimestamp), replaySources).dataset).toBeNull();
+
+    const longEventId = JSON.parse(exportReplayTrainingDataset(built));
+    longEventId.examples[0].eventId = 'x'.repeat(257);
+    expect(importReplayTrainingDataset(JSON.stringify(longEventId), replaySources).dataset).toBeNull();
+  });
+
+  it('returns a validation error rather than throwing for malformed Unicode in identity fields', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const malformed = JSON.parse(exportReplayTrainingDataset(built));
+    malformed.examples[0].matchId = '\\ud800';
+    expect(() => importReplayTrainingDataset(JSON.stringify(malformed), replaySources)).not.toThrow();
+    expect(importReplayTrainingDataset(JSON.stringify(malformed), replaySources).dataset).toBeNull();
+  });
+
 });
