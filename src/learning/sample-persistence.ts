@@ -28,6 +28,23 @@ export async function persistSampleList(
   }
 }
 
+export async function deletePersistedSample(
+  id: string,
+  read: () => Promise<CardVisualSample[]>,
+  write: (samples: CardVisualSample[]) => Promise<{ saved?: boolean; error?: string }>
+): Promise<{ samples: CardVisualSample[]; error?: string }> {
+  let current: CardVisualSample[] = [];
+  try {
+    current = await read();
+    const next = current.filter(sample => sample.id !== id);
+    const result = await write(next);
+    if (result.error || result.saved === false) return { samples: current, error: result.error ?? 'Örnek silinemedi.' };
+    return { samples: next };
+  } catch (error) {
+    return { samples: current, error: `Örnek silinemedi: ${String(error)}` };
+  }
+}
+
 /** Loads Electron storage and migrates legacy localStorage only when needed. */
 export async function loadSamplesWithLegacyMigration(
   readStored: SampleReader,

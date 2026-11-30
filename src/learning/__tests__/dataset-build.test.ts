@@ -101,6 +101,17 @@ describe('dataset build from real frames', () => {
     expect(report.excluded.map(item => item.reason)).toEqual(['duplicate-sample-id', 'conflicting-card-label']);
   });
 
+  it('keeps a same-card crop change as a separate JPEG record', async () => {
+    const report = await buildDatasetRecords([
+      sample({ id: 'original-crop' }),
+      sample({ id: 'updated-crop', region: { x: 0.42, y: 0.72, width: 0.075, height: 0.2 } })
+    ], fakeIo());
+    expect(report.excluded).toEqual([]);
+    expect(report.records).toHaveLength(2);
+    expect(report.records[0].id).not.toBe(report.records[1].id);
+    expect(new Set([...report.images.keys()])).toEqual(new Set(report.records.map(record => record.id)));
+  });
+
   it('does not merge frames with the same file name from different sessions', async () => {
     const report = await buildDatasetRecords([
       sample({ id: 's1', sessionId: '1764470400000' }),

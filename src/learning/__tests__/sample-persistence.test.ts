@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSamplesWithLegacyMigration, persistSampleList, SampleOperationQueue } from '../sample-persistence';
+import { deletePersistedSample, loadSamplesWithLegacyMigration, persistSampleList, SampleOperationQueue } from '../sample-persistence';
 
 describe('sample persistence', () => {
   it('does not report a sample as saved when the durable writer rejects it', async () => {
@@ -58,5 +58,16 @@ describe('sample persistence', () => {
     release();
     await Promise.all([first, second]);
     expect(order).toEqual(['first-start', 'first-end', 'second']);
+  });
+
+  it('does not replace the visible list when deleting fails', async () => {
+    const current = [{ id: 'old' }] as never[];
+    const result = await deletePersistedSample(
+      'old',
+      async () => current,
+      async () => { throw new Error('read-only'); }
+    );
+    expect(result.samples).toBe(current);
+    expect(result.error).toContain('read-only');
   });
 });

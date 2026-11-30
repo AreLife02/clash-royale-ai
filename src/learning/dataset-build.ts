@@ -77,6 +77,7 @@ export async function buildDatasetRecords(
   const verifiedAt = options.verifiedAt ?? new Date().toISOString();
   const seenSampleIds = new Set<string>();
   const identityToCard = new Map<string, string>();
+  const identityToCrops = new Map<string, Set<string>>();
   const frameData = new Map<string, Promise<FrameDataResult>>();
   const frameHashes = new Map<string, Promise<FrameHashResult>>();
   const readFrame = (sessionId: string, fileName: string): Promise<FrameDataResult> => {
@@ -120,14 +121,19 @@ export async function buildDatasetRecords(
       timestampMs: sample.timestampMs,
       slotIndex: sample.slotIndex as 0 | 1 | 2 | 3
     });
+    const cropIdentity = JSON.stringify([
+      sample.region!.x, sample.region!.y, sample.region!.width, sample.region!.height
+    ]);
     const previousCard = identityToCard.get(identity);
     if (previousCard !== undefined) {
-      excluded.push({
-        sampleId,
-        reason: previousCard === sample.cardKey ? 'duplicate-sample-id' : 'conflicting-card-label',
-        detail: previousCard === sample.cardKey ? undefined : `${previousCard} / ${sample.cardKey}`
-      });
-      continue;
+      if (previousCard !== sample.cardKey) {
+        excluded.push({ sampleId, reason: 'conflicting-card-label', detail: `${previousCard} / ${sample.cardKey}` });
+        continue;
+      }
+      if (identityToCrops.get(identity)?.has(cropIdentity)) {
+        excluded.push({ sampleId, reason: 'duplicate-sample-id' });
+        continue;
+      }
     }
 
     let frame: FrameDataResult;
@@ -166,9 +172,13 @@ export async function buildDatasetRecords(
       continue;
     }
 
-    const id = (await sha256Hex(new TextEncoder().encode(identity))).slice(0, 32);
+    const recordIdentity = JSON.stringify([identity, sample.cardKey, cropIdentity]);
+    const id = (await sha256Hex(new TextEncoder().encode(recordIdentity))).slice(0, 32);
     const imageSha256 = await sha256Hex(crop.bytes);
     identityToCard.set(identity, sample.cardKey);
+    const crops = identityToCrops.get(identity) ?? new Set<string>();
+    crops.add(cropIdentity);
+    identityToCrops.set(identity, crops);
     records.push({
       schemaVersion: DATASET_SCHEMA_VERSION,
       id,

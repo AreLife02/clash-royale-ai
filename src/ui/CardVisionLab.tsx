@@ -6,7 +6,7 @@ import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
 import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { appendCardVisualSample } from '../learning/sample-storage';
-import { loadSamplesWithLegacyMigration, persistSampleList, SampleOperationQueue } from '../learning/sample-persistence';
+import { deletePersistedSample, loadSamplesWithLegacyMigration, persistSampleList, SampleOperationQueue } from '../learning/sample-persistence';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
@@ -348,14 +348,14 @@ export default function CardVisionLab({
     }
   }
   async function deleteSample(id: string) {
-    const result = await sampleOperationQueue.enqueue(async () => {
-      const next = (await readLatestSamples()).filter(sample => sample.id !== id);
-      const saved = await writeSamples(next);
-      return { next, saved };
-    });
-    if (!result.saved.saved) { setMessage(result.saved.error ?? 'Örnek silinemedi.'); return; }
-    setSamples(result.next);
-    setMessage('Etiketli örnek silindi.');
+    try {
+      const result = await sampleOperationQueue.enqueue(() => deletePersistedSample(id, readLatestSamples, writeSamples));
+      if (result.error) { setMessage(result.error); return; }
+      setSamples(result.samples);
+      setMessage('Etiketli örnek silindi.');
+    } catch (error) {
+      setMessage(`Örnek silinemedi; mevcut kayıtlar korundu: ${String(error)}`);
+    }
   }
   async function clearSamples() {
     const saved = await sampleOperationQueue.enqueue(() => writeSamples([]));
