@@ -277,6 +277,7 @@ export function mergeReplayTrainingDatasets(existing: ReplayTrainingDataset, inc
     byId.set(example.id, example);
     idByEvent.set(example.eventId, example.id);
   }
+  const existingExampleCount = byId.size;
   let skipped = 0;
   for (const example of incoming.examples) {
     const previous = byId.get(example.id);
@@ -312,6 +313,6 @@ export function mergeReplayTrainingDatasets(existing: ReplayTrainingDataset, inc
   const examples = [...byId.values()].sort((a, b) => a.timestampMs - b.timestampMs || a.id.localeCompare(b.id));
   return {
     dataset: { schemaVersion: 1, exportedAt: isNotOlder(incoming.exportedAt, existing.exportedAt) ? incoming.exportedAt : existing.exportedAt, sources: [...sources.values()], matches: [...matches.values()], examples },
-    errors: [], added: byId.size - existing.examples.length, skipped
+    errors: [], added: byId.size - existingExampleCount, skipped
   };
 }
