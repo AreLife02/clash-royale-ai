@@ -77,7 +77,8 @@ export function classifyCard(
     return { status: 'unknown', reason: 'invalid-feature', margin: null };
   }
 
-  const ranked = rankCardMatches(feature, samples, 2);
+  const usableSamples = samples.filter(sample => sample && Array.isArray(sample.feature) && sample.feature.length === feature.length && sample.feature.length > 0 && sample.feature.every(value => typeof value === 'number' && Number.isFinite(value)) && typeof sample.cardKey === 'string' && sample.cardKey.trim());
+  const ranked = rankCardMatches(feature, usableSamples, 2);
   const best = ranked[0];
   if (!best) return { status: 'unknown', reason: 'no-reference-samples', margin: null };
 
