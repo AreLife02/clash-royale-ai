@@ -65,11 +65,12 @@ export function buildReplayTrainingDataset(
   exportedAt = new Date().toISOString()
 ): TrainingDatasetBuildReport {
   const sourceById = new Map(sources.map(source => [source.id, source]));
-  const decisionByEvent = new Map<string, ReviewDecision>();
+  const latestDecisionByFrame = new Map<string, ReviewDecision>();
+  const frameKeyByEvent = new Map<string, string>();
   for (const decision of decisions) {
-    if (decision.decision !== 'verified' || !decision.eventId) continue;
-    const previous = decisionByEvent.get(decision.eventId);
-    if (!previous || decision.updatedAt > previous.updatedAt) decisionByEvent.set(decision.eventId, decision);
+    const previous = latestDecisionByFrame.get(decision.frameKey);
+    if (!previous || decision.updatedAt >= previous.updatedAt) latestDecisionByFrame.set(decision.frameKey, decision);
+    if (decision.eventId) frameKeyByEvent.set(decision.eventId, decision.frameKey);
   }
 
   const examples: ReplayTrainingExample[] = [];
@@ -83,8 +84,9 @@ export function buildReplayTrainingDataset(
     if (seenEventIds.has(event.id)) continue;
     seenEventIds.add(event.id);
     const source = sourceById.get(event.sourceId);
-    const decision = decisionByEvent.get(event.id);
-    if (!source || !decision ||
+    const frameKey = frameKeyByEvent.get(event.id);
+    const decision = frameKey ? latestDecisionByFrame.get(frameKey) : undefined;
+    if (!source || !decision || decision.decision !== 'verified' || decision.eventId !== event.id ||
         decision.sourceId !== event.sourceId ||
         decision.matchId?.trim() !== event.matchId.trim() ||
         decision.player !== event.player ||
