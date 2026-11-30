@@ -194,7 +194,8 @@ export default function CardVisionLab({
           sourceId: decision?.sourceId ?? sourceId,
           matchId: decision?.matchId ?? matchId.trim(),
           player: decision?.player ?? player,
-          videoId: videoSessionKey,
+          videoId: replaySources.find(source => source.id === (decision?.sourceId ?? sourceId))?.videoId ?? '',
+          sourceVideoSha256: videoSessionKey,
           timestampMs: frame.timestampMs,
           imagePath: frame.fileName
         };
@@ -209,7 +210,7 @@ export default function CardVisionLab({
         examples: dataset.examples.map(example => ({
           frameId: example.id, fileName: example.imagePath, timestampMs: example.timestampMs,
           sourceId: example.sourceId, matchId: example.matchId, player: example.player,
-          cardKey: example.cardKey, eventId: example.eventId,
+          videoId: example.videoId, cardKey: example.cardKey, eventId: example.eventId,
           ...(example.elixirBefore === undefined ? {} : { elixirBefore: example.elixirBefore })
         })),
         excluded: dataset.excluded
