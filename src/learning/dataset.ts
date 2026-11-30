@@ -51,11 +51,15 @@ const VIDEO_HASH = /^[a-f0-9]{64}$/;
 const DEFAULT_KNOWN_CARD_KEYS: ReadonlySet<string> = new Set(cards.map(card => card.key));
 
 /** Compares ISO timestamps by instant; string comparison is wrong across UTC offsets. */
+function compareDecisionUpdatedAt(left: string, right: string): number {
+  const leftTime = Date.parse(left);
+  const rightTime = Date.parse(right);
+  if (Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime !== rightTime) return leftTime - rightTime;
+  return left.localeCompare(right);
+}
+
 function isNotOlder(candidate: string, reference: string): boolean {
-  const left = Date.parse(candidate);
-  const right = Date.parse(reference);
-  if (Number.isFinite(left) && Number.isFinite(right)) return left >= right;
-  return candidate >= reference;
+  return compareDecisionUpdatedAt(candidate, reference) >= 0;
 }
 
 const EXAMPLE_FIELDS = ['id', 'eventId', 'sourceId', 'sourceVideoId', 'videoHash', 'matchId', 'player', 'cardKey', 'timestampMs', 'frameFileName', 'frameTimestampMs', 'elixirBefore', 'annotation'] as const;
@@ -95,11 +99,20 @@ export function buildReplayTrainingDataset(
 ): TrainingDatasetBuildReport {
   const sourceById = new Map(sources.map(source => [source.id, source]));
   const latestDecisionByFrame = new Map<string, ReviewDecision>();
-  const frameKeyByEvent = new Map<string, string>();
+  const latestVerifiedDecisionByEvent = new Map<string, ReviewDecision>();
   for (const decision of decisions) {
-    const previous = latestDecisionByFrame.get(decision.frameKey);
-    if (!previous || isNotOlder(decision.updatedAt, previous.updatedAt)) latestDecisionByFrame.set(decision.frameKey, decision);
-    if (decision.eventId) frameKeyByEvent.set(decision.eventId, decision.frameKey);
+    const previousForFrame = latestDecisionByFrame.get(decision.frameKey);
+    if (!previousForFrame || compareDecisionUpdatedAt(decision.updatedAt, previousForFrame.updatedAt) > 0 ||
+        (compareDecisionUpdatedAt(decision.updatedAt, previousForFrame.updatedAt) === 0 && decision.id.localeCompare(previousForFrame.id) > 0)) {
+      latestDecisionByFrame.set(decision.frameKey, decision);
+    }
+    if (decision.eventId && decision.decision === 'verified') {
+      const previousForEvent = latestVerifiedDecisionByEvent.get(decision.eventId);
+      if (!previousForEvent || compareDecisionUpdatedAt(decision.updatedAt, previousForEvent.updatedAt) > 0 ||
+          (compareDecisionUpdatedAt(decision.updatedAt, previousForEvent.updatedAt) === 0 && decision.id.localeCompare(previousForEvent.id) > 0)) {
+        latestVerifiedDecisionByEvent.set(decision.eventId, decision);
+      }
+    }
   }
 
   const examples: ReplayTrainingExample[] = [];
@@ -113,8 +126,8 @@ export function buildReplayTrainingDataset(
     if (seenEventIds.has(event.id)) continue;
     seenEventIds.add(event.id);
     const source = sourceById.get(event.sourceId);
-    const frameKey = frameKeyByEvent.get(event.id);
-    const decision = frameKey ? latestDecisionByFrame.get(frameKey) : undefined;
+    const linkedDecision = latestVerifiedDecisionByEvent.get(event.id);
+    const decision = linkedDecision ? latestDecisionByFrame.get(linkedDecision.frameKey) : undefined;
     if (!source || !decision || decision.decision !== 'verified' || decision.eventId !== event.id ||
         decision.sourceId !== event.sourceId ||
         decision.matchId?.trim() !== event.matchId.trim() ||
