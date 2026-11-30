@@ -29,6 +29,7 @@ declare global {
           sourceId: string;
           matchId: string;
           player: 'blue' | 'red';
+          videoId: string;
           cardKey: string;
           eventId: string;
           elixirBefore?: number;
