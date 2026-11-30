@@ -34,7 +34,7 @@
     "appId": "com.arelife02.clashroyaleai",
     "productName": "Clash Royale AI",
     "directories": { "output": "release" },
-    "files": ["dist/**/*", "dist-electron/**/*", "package.json"],
+    "files": ["dist/**/*", "dist-electron/**/*", "python/**/*", "package.json"],
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
     "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true }
   },

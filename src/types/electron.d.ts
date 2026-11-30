@@ -52,5 +52,15 @@ declare global {
         error?: string;
       }>;
     };
+    crTraining?: {
+      start: () => Promise<{
+        status: string;
+        runId?: string;
+        outputDir?: string;
+        reportPath?: string;
+        result?: { status?: string; reason?: string };
+        error?: string;
+      }>;
+    };
   }
 }

@@ -204,6 +204,33 @@ async function readSamplesStore() {
   return readSamplesStoreFile(samplesStorePath());
 }
 
+/** Starts the fixed training command; renderer cannot provide an executable or path. */
+async function startCardModelTraining() {
+  const dataset = datasetStorePath();
+  const runId = String(Date.now());
+  const outputDir = path.join(app.getPath('userData'), 'training-runs', runId);
+  try { await readFile(dataset); } catch { return { status: 'dataset-missing', error: 'Eğitim veri seti bulunamadı. Önce doğrulanmış JPEG ZIP veri setini oluşturun.' }; }
+  await mkdir(outputDir, { recursive: true });
+  const python = process.env.CLASH_ROYALE_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  const pythonRoot = path.join(app.getAppPath(), 'python');
+  try {
+    await execFileAsync(python, ['-m', 'clash_royale_ml.train', '--dataset', dataset, '--output-dir', outputDir], {
+      cwd: app.getAppPath(),
+      env: { ...process.env, PYTHONPATH: [pythonRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) },
+      timeout: 2 * 60 * 60 * 1000,
+      maxBuffer: 32 * 1024 * 1024
+    });
+  } catch (error) {
+    return { status: 'process-error', runId, outputDir, error: `Python eğitim süreci başarısız oldu: ${String(error).slice(0, 300)}` };
+  }
+  try {
+    const result = JSON.parse(await readFile(path.join(outputDir, 'training-result.json'), 'utf8')) as { status?: string; reason?: string };
+    return { status: result.status ?? 'completed', runId, outputDir, result, reportPath: path.join(outputDir, 'training-report.md') };
+  } catch {
+    return { status: 'result-missing', runId, outputDir, error: 'Eğitim sonucu JSON raporu bulunamadı.' };
+  }
+}
+
 async function writeSamplesStore(json: unknown) {
   if (typeof json !== 'string' || json.length > 64 * 1024 * 1024) {
     return { error: 'Örnek verisi geçersiz veya boyut sınırını aşıyor.' };
@@ -289,6 +316,7 @@ app.whenReady().then(() => {
   ipcMain.handle('dataset:write-store', (_event, base64: unknown) => writeDatasetStore(base64));
   ipcMain.handle('dataset:read-samples', () => readSamplesStore());
   ipcMain.handle('dataset:write-samples', (_event, json: unknown) => writeSamplesStore(json));
+  ipcMain.handle('training:start', () => startCardModelTraining());
   ipcMain.handle('discovery:youtube-search', (_event, apiKey: unknown, query: unknown, publishedAfter: unknown) => discoverYouTubeVideos(apiKey, query, publishedAfter));
   createWindow();
   app.on('activate', () => {

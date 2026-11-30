@@ -77,6 +77,7 @@ export default function TrainingDatasetPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [coverageTargets, setCoverageTargets] = useState<Record<string, Partial<CardCoverageTarget>>>(loadCoverageTargets);
+  const [training, setTraining] = useState(false);
   const storeLoaded = dataset.loaded;
 
   useEffect(() => {
@@ -184,6 +185,16 @@ export default function TrainingDatasetPanel({
     }
   }
 
+  async function startTraining() {
+    if (!window.crTraining) { setMessage('Model eğitimi yalnızca masaüstü uygulamasında kullanılabilir.'); return; }
+    setTraining(true); setMessage('Python baseline eğitim süreci başlatılıyor; gerçek veri yeterliliği kontrol ediliyor...');
+    try {
+      const result = await window.crTraining.start();
+      setMessage(result.error ?? `Eğitim sonucu: ${result.status}${result.reportPath ? ` · Rapor: ${result.reportPath}` : ''}`);
+    } catch (error) { setMessage(`Model eğitimi başlatılamadı: ${String(error)}`); }
+    finally { setTraining(false); }
+  }
+
   const sampleCount = samples.length;
   const actionsEnabled = datasetActionsEnabled(storeLoaded, busy);
 
@@ -204,6 +215,7 @@ export default function TrainingDatasetPanel({
         <button type="button" onClick={buildFromSamples} disabled={!actionsEnabled || !sampleCount}>Gerçek görüntü veri setini oluştur</button>
         <button type="button" onClick={exportPackage} disabled={!actionsEnabled || !records.length}>ZIP dışa aktar</button>
         <button type="button" onClick={() => void importPackage()} disabled={!actionsEnabled}>ZIP içe aktar</button>
+        <button type="button" onClick={() => void startTraining()} disabled={!actionsEnabled || training}>{training ? 'Baseline eğitiliyor...' : 'Python baseline eğitimi başlat'}</button>
       </div>
       {message && <p className="vision-message">{message}</p>}
       {!storeLoaded && <p className="vision-region-hint">Kayıtlı veri seti kontrol ediliyor; veri işlemleri bu sırada kilitli...</p>}

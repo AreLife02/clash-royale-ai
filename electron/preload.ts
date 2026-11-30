@@ -15,6 +15,10 @@ contextBridge.exposeInMainWorld('crDataset', {
   writeSamples: (json: string) => ipcRenderer.invoke('dataset:write-samples', json)
 });
 
+contextBridge.exposeInMainWorld('crTraining', {
+  start: () => ipcRenderer.invoke('training:start')
+});
+
 contextBridge.exposeInMainWorld('crDiscovery', {
   youtubeSearch: (apiKey: string, query: unknown, publishedAfter: string) => ipcRenderer.invoke('discovery:youtube-search', apiKey, query, publishedAfter)
 });
