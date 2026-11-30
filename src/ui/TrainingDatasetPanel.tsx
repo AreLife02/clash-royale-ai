@@ -10,6 +10,7 @@ import type { CardVisualSample } from '../learning/vision';
 import { encodeJpegCrop } from './jpeg-crop';
 import { replaySources } from '../learning/sources';
 import { buildDatasetVideoMetadata } from '../learning/dataset-metadata';
+import type { ReplaySource } from '../learning/types';
 
 function cardName(key: string): string {
   return cardsByKey.get(key)?.name ?? key;
@@ -27,10 +28,10 @@ export function datasetActionsEnabled(storeLoaded: boolean, busy: boolean): bool
 export type { StoredDatasetLoadResult } from '../learning/dataset-store';
 export { loadStoredDataset } from '../learning/dataset-store';
 
-async function persistDataset(records: DatasetImageRecord[], images: Map<string, Uint8Array>): Promise<string | null> {
+async function persistDataset(records: DatasetImageRecord[], images: Map<string, Uint8Array>, sources: readonly ReplaySource[] = replaySources): Promise<string | null> {
   if (!window.crDataset) return 'Veri seti yalnızca masaüstü uygulamasında saklanabilir.';
   if (!records.length) return null;
-  const { zip } = await buildDatasetPackage(records, images, new Date().toISOString(), buildDatasetVideoMetadata(records, replaySources));
+  const { zip } = await buildDatasetPackage(records, images, new Date().toISOString(), buildDatasetVideoMetadata(records, sources));
   const result = await window.crDataset.writeStore(bytesToBase64(zip));
   return result.error ?? null;
 }
@@ -55,10 +56,12 @@ export async function persistDatasetBeforeReplace(
  */
 export default function TrainingDatasetPanel({
   samples,
-  knownCardKeys
+  knownCardKeys,
+  availableSources = replaySources
 }: {
   samples: CardVisualSample[];
   knownCardKeys: ReadonlySet<string>;
+  availableSources?: ReplaySource[];
 }) {
   const dataset = useSyncExternalStore(datasetStore.subscribe, datasetStore.getSnapshot, datasetStore.getSnapshot);
   const { records, images } = dataset;
@@ -115,7 +118,7 @@ export default function TrainingDatasetPanel({
         const persistError = await persistDatasetBeforeReplace(
           merged.records,
           nextImages,
-          persistDataset,
+          (nextRecords, nextImages) => persistDataset(nextRecords, nextImages, availableSources),
           (nextRecords, nextImages) => datasetStore.replace(nextRecords, nextImages)
         );
         if (!persistError) setExcluded(built.excluded);
@@ -136,7 +139,7 @@ export default function TrainingDatasetPanel({
     if (!records.length) { setMessage('Dışa aktarılacak doğrulanmış görüntü kaydı yok.'); return; }
     setBusy(true);
     try {
-      const { zip, manifest } = await buildDatasetPackage(records, images, new Date().toISOString(), buildDatasetVideoMetadata(records, replaySources));
+      const { zip, manifest } = await buildDatasetPackage(records, images, new Date().toISOString(), buildDatasetVideoMetadata(records, availableSources));
       const result = await window.crDataset.savePackage(`clash-royale-dataset-${dateStamp()}.zip`, bytesToBase64(zip));
       if (result.cancelled) setMessage('Dışa aktarma iptal edildi.');
       else if (result.error) setMessage(`Dışa aktarma başarısız: ${result.error}`);
@@ -153,7 +156,7 @@ export default function TrainingDatasetPanel({
     if (!window.crDataset) { setMessage('İçe aktarma yalnızca masaüstü uygulamasında kullanılabilir.'); return; }
     setBusy(true);
     try {
-      const result = await datasetStore.importPackage(window.crDataset.openPackage, async (nextRecords, nextImages) => persistDataset(nextRecords, nextImages));
+      const result = await datasetStore.importPackage(window.crDataset.openPackage, async (nextRecords, nextImages) => persistDataset(nextRecords, nextImages, availableSources));
       setMessage(result.error ?? result.message ?? '');
     } catch (error) {
       setMessage(`İçe aktarma başarısız: ${String(error)}`);

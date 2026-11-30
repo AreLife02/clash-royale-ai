@@ -14,3 +14,7 @@ contextBridge.exposeInMainWorld('crDataset', {
   readSamples: () => ipcRenderer.invoke('dataset:read-samples'),
   writeSamples: (json: string) => ipcRenderer.invoke('dataset:write-samples', json)
 });
+
+contextBridge.exposeInMainWorld('crDiscovery', {
+  youtubeSearch: (apiKey: string, query: unknown, publishedAfter: string) => ipcRenderer.invoke('discovery:youtube-search', apiKey, query, publishedAfter)
+});

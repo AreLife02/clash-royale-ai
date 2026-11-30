@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent
 import { cards } from '../data/catalog';
 import { replaySources } from '../learning/sources';
 import { createReviewFrameKey, createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
-import type { ReplayEvent } from '../learning/types';
+import type { ReplayEvent, ReplaySource } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
 import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { appendCardVisualSample } from '../learning/sample-storage';
@@ -72,7 +72,7 @@ function timestampLabel(timestampMs: number): string {
 }
 
 export default function CardVisionLab({
-  frames, selectedFrame, existingEvents, onVerifiedEvent, analysisScopeKey, videoSessionKey, frameSessionId, videoHash
+  frames, selectedFrame, existingEvents, onVerifiedEvent, analysisScopeKey, videoSessionKey, frameSessionId, videoHash, availableSources = replaySources
 }: {
   frames: Frame[];
   selectedFrame: Frame | null;
@@ -82,6 +82,7 @@ export default function CardVisionLab({
   videoSessionKey: string;
   frameSessionId?: string;
   videoHash?: string;
+  availableSources?: ReplaySource[];
 }) {
   const [samples, setSamples] = useState<CardVisualSample[]>(loadSamples);
   const [samplesLoaded, setSamplesLoaded] = useState(() => !window.crDataset?.readSamples);
@@ -104,7 +105,7 @@ export default function CardVisionLab({
   const [labelledSlot, setLabelledSlot] = useState<HandSlotIndex>(0);
   const [selectedCards, setSelectedCards] = useState<Record<string, string>>({});
   const [decisions, setDecisions] = useState<ReviewDecision[]>(loadReviewDecisions);
-  const [sourceId, setSourceId] = useState(replaySources[0]?.id ?? '');
+  const [sourceId, setSourceId] = useState(availableSources[0]?.id ?? '');
   const [matchId, setMatchId] = useState('match-1');
   const [player, setPlayer] = useState<'blue' | 'red'>('blue');
   const [elixirBefore, setElixirBefore] = useState('');
@@ -474,7 +475,7 @@ export default function CardVisionLab({
         {decisions.length > 0 ? <ol>{decisions.slice(-8).reverse().map((item, index) => <li key={item.id ?? `${item.frameKey}-${index}`}><span>{item.decision === 'verified' ? 'Onaylandı' : 'Kart değil'} · {item.fileName ?? item.frameKey} · {timestampLabel(item.timestampMs)} · {item.cardKey ?? item.suggestedCardKey ?? 'Kart belirtilmedi'}</span><small>{new Date(item.updatedAt).toLocaleString()}</small></li>)}</ol> : <p>Henüz insan inceleme kararı kaydedilmedi.</p>}
         <p>Geçmiş kayıtları silinmez veya üzerine yazılmaz. JSON tam kayıtları, CSV ise tablo analizini dışa aktarır.</p>
       </div>
-      <TrainingDatasetPanel samples={samples} knownCardKeys={knownCardKeys} />
+      <TrainingDatasetPanel samples={samples} knownCardKeys={knownCardKeys} availableSources={availableSources} />
       {predictions.length > 0 && (
         <div className="slot-review">
           <strong>Dört kart yuvası · Bağımsız takip</strong>
@@ -523,7 +524,7 @@ export default function CardVisionLab({
           <div className="review-context">
             <label>Kaynak video
               <select value={sourceId} onChange={event => setSourceId(event.target.value)}>
-                {replaySources.map(source => <option key={source.id} value={source.id}>{source.title}</option>)}
+                {availableSources.map(source => <option key={source.id} value={source.id}>{source.title}</option>)}
               </select>
             </label>
             <label>Maç kimliği<input value={matchId} onChange={event => setMatchId(event.target.value)} placeholder="match-1" /></label>

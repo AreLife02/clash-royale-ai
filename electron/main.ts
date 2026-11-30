@@ -8,12 +8,29 @@ import { FRAME_FILE_NAME, MAX_PACKAGE_BYTES, decodeBase64Payload, looksLikeZip, 
 import { promisify } from 'node:util';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { normalizeYouTubeItems, youtubeSearchUrl } from './youtube-discovery';
 
 const execFileAsync = promisify(execFile);
 
 /** Failed or unverifiable extractions must not leave partial frame sets behind. */
 async function discardOutput(directory: string): Promise<void> {
   try { await rm(directory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+}
+
+async function findExistingExtraction(videoId: string): Promise<{ sessionId: string; videoId: string; frameCount: number; intervalSeconds: 2 | 5 | 10; frameLimitReached: boolean; frames: Array<{ fileName: string; timestampMs: number }>; manifestPath: string } | null> {
+  const root = path.join(app.getPath('userData'), 'replay-frames');
+  try {
+    const directories = await readdir(root, { withFileTypes: true });
+    for (const directory of directories.filter(item => item.isDirectory())) {
+      const manifestPath = path.join(root, directory.name, 'manifest.json');
+      try {
+        const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { videoId?: string; intervalSeconds?: 2 | 5 | 10; frames?: Array<{ fileName: string; timestampMs: number }> };
+        if (manifest.videoId !== videoId || !Array.isArray(manifest.frames) || !manifest.frames.length) continue;
+        return { sessionId: directory.name, videoId, frameCount: manifest.frames.length, intervalSeconds: manifest.intervalSeconds ?? 5, frameLimitReached: manifest.frames.length >= MAX_EXTRACTED_FRAMES, frames: manifest.frames, manifestPath };
+      } catch { /* Ignore incomplete or unrelated extraction folders. */ }
+    }
+  } catch { /* No extraction root yet. */ }
+  return null;
 }
 
 async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME_INTERVAL_SECONDS) {
@@ -26,6 +43,8 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
   if (selection.canceled || !selection.filePaths[0]) return { cancelled: true };
 
   const videoId = await hashVideoFile(selection.filePaths[0]);
+  const existing = await findExistingExtraction(videoId);
+  if (existing) return { cancelled: false, ...existing, reused: true };
   const sessionId = String(Date.now());
   const outputDirectory = path.join(app.getPath('userData'), 'replay-frames', sessionId);
   await mkdir(outputDirectory, { recursive: true });
@@ -203,6 +222,25 @@ async function writeSamplesStore(json: unknown) {
   }
 }
 
+/** Searches YouTube metadata only; it never downloads or processes remote media. */
+async function discoverYouTubeVideos(apiKey: unknown, query: unknown, publishedAfter: unknown) {
+  if (typeof apiKey !== 'string' || apiKey.trim().length < 10 || apiKey.length > 256) return { error: 'Geçerli bir YouTube Data API anahtarı gerekli.' };
+  if (!query || typeof query !== 'object') return { error: 'Kaynak keşif sorgusu geçersiz.' };
+  const candidate = query as { label?: string; q?: string; kind?: 'deck-gameplay' | 'professional-match' | 'multi-archetype'; archetype?: string };
+  if (typeof candidate.q !== 'string' || !candidate.q.trim() || typeof candidate.label !== 'string' || (candidate.kind !== 'deck-gameplay' && candidate.kind !== 'professional-match' && candidate.kind !== 'multi-archetype')) {
+    return { error: 'Kaynak keşif sorgusu eksik veya geçersiz.' };
+  }
+  const after = typeof publishedAfter === 'string' && Number.isFinite(Date.parse(publishedAfter)) ? publishedAfter : new Date(Date.now() - 30 * 86400000).toISOString();
+  try {
+    const response = await fetch(youtubeSearchUrl(apiKey.trim(), candidate as { label: string; q: string; kind: 'deck-gameplay' | 'professional-match' | 'multi-archetype'; archetype?: string }, after), { signal: AbortSignal.timeout(20_000) });
+    const payload = await response.json() as { items?: unknown[]; error?: { message?: string } };
+    if (!response.ok) return { error: `YouTube keşfi başarısız: ${payload.error?.message ?? response.statusText}` };
+    return { sources: normalizeYouTubeItems(Array.isArray(payload.items) ? payload.items as Array<{ id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string; publishedAt?: string } }> : [], candidate as { label: string; q: string; kind: 'deck-gameplay' | 'professional-match' | 'multi-archetype'; archetype?: string }), fetchedAt: new Date().toISOString() };
+  } catch (error) {
+    return { error: `YouTube keşfi başarısız: ${String(error).slice(0, 180)}` };
+  }
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1180,
@@ -251,6 +289,7 @@ app.whenReady().then(() => {
   ipcMain.handle('dataset:write-store', (_event, base64: unknown) => writeDatasetStore(base64));
   ipcMain.handle('dataset:read-samples', () => readSamplesStore());
   ipcMain.handle('dataset:write-samples', (_event, json: unknown) => writeSamplesStore(json));
+  ipcMain.handle('discovery:youtube-search', (_event, apiKey: unknown, query: unknown, publishedAfter: unknown) => discoverYouTubeVideos(apiKey, query, publishedAfter));
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
