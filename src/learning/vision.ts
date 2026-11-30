@@ -56,9 +56,13 @@ export async function extractCardFeature(dataUrl: string, region: CropRegion): P
   return feature;
 }
 
+function isValidFeature(feature: number[]): boolean {
+  return feature.length > 0 && feature.every(value => Number.isFinite(value) && value >= 0 && value <= 1);
+}
+
 /** Mean RGB distance; 0 means identical sampled pixels, 1 is the theoretical maximum. */
 export function visualFeatureDistance(left: number[], right: number[]): number {
-  if (!left.length || left.length !== right.length) return 1;
+  if (left.length !== right.length || !isValidFeature(left) || !isValidFeature(right)) return 1;
   let total = 0;
   for (let index = 0; index < left.length; index += 1) {
     total += Math.abs(left[index] - right[index]);
@@ -69,8 +73,9 @@ export function visualFeatureDistance(left: number[], right: number[]): number {
 /** Nearest labelled example per card. Similarity is a visual score, not a calibrated probability. */
 export function rankCardMatches(feature: number[], samples: CardVisualSample[], limit = 3): CardMatch[] {
   const bestByCard = new Map<string, number>();
+  if (!isValidFeature(feature)) return [];
   for (const sample of samples) {
-    if (sample.feature.length !== feature.length) continue;
+    if (sample.feature.length !== feature.length || !isValidFeature(sample.feature)) continue;
     const distance = visualFeatureDistance(feature, sample.feature);
     const previous = bestByCard.get(sample.cardKey);
     if (previous === undefined || distance < previous) bestByCard.set(sample.cardKey, distance);
@@ -83,4 +88,45 @@ export function rankCardMatches(feature: number[], samples: CardVisualSample[], 
     }))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, Math.max(1, limit));
+}
+
+
+export type CardMatchAssessment = {
+  status: 'no-match' | 'low-similarity' | 'ambiguous' | 'candidate';
+  candidate: CardMatch | null;
+  margin: number | null;
+  requiresHumanReview: true;
+  reason: string;
+};
+
+/**
+ * Converts visual neighbours into a cautious review suggestion.
+ * Even a strong candidate is never an automatic card label or proof of a play.
+ */
+export function assessCardMatches(
+  matches: CardMatch[],
+  options: { minimumSimilarity?: number; minimumMargin?: number } = {}
+): CardMatchAssessment {
+  const minimumSimilarity = options.minimumSimilarity ?? 85;
+  const minimumMargin = options.minimumMargin ?? 5;
+  if (!Number.isFinite(minimumSimilarity) || minimumSimilarity < 0 || minimumSimilarity > 100 ||
+      !Number.isFinite(minimumMargin) || minimumMargin < 0 || minimumMargin > 100) {
+    throw new Error('Görsel eşleşme eşikleri 0-100 aralığında olmalı.');
+  }
+  const ranked = matches.filter(match =>
+    typeof match.cardKey === 'string' && match.cardKey.length > 0 &&
+    Number.isFinite(match.similarity) && match.similarity >= 0 && match.similarity <= 100
+  ).sort((left, right) => right.similarity - left.similarity || left.cardKey.localeCompare(right.cardKey));
+  const candidate = ranked[0] ?? null;
+  if (!candidate) {
+    return { status: 'no-match', candidate: null, margin: null, requiresHumanReview: true, reason: 'Geçerli görsel eşleşmesi bulunamadı.' };
+  }
+  if (candidate.similarity < minimumSimilarity) {
+    return { status: 'low-similarity', candidate, margin: ranked[1] ? candidate.similarity - ranked[1].similarity : null, requiresHumanReview: true, reason: 'Görsel benzerlik eşiğin altında; kartı otomatik seçme.' };
+  }
+  const margin = ranked[1] ? candidate.similarity - ranked[1].similarity : 100;
+  if (ranked.length > 1 && margin < minimumMargin) {
+    return { status: 'ambiguous', candidate, margin, requiresHumanReview: true, reason: 'İlk iki kart önerisi birbirine çok yakın; insan incelemesi gerekli.' };
+  }
+  return { status: 'candidate', candidate, margin, requiresHumanReview: true, reason: 'Yalnızca inceleme adayı; insan onayı olmadan eğitim etiketi oluşturulmaz.' };
 }
