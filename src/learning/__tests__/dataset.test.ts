@@ -149,4 +149,29 @@ describe('human-verified replay training dataset', () => {
     expect(merged.errors).toHaveLength(1);
     expect(merged.dataset).toBe(built);
   });
+
+  it('rejects conflicting source metadata atomically during dataset merge', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const conflicting = {
+      ...built,
+      sources: built.sources.map(item => ({ ...item, title: item.title + ' (different)' }))
+    };
+    const merged = mergeReplayTrainingDatasets(built, conflicting);
+    expect(merged.errors).toContain(`Çakışan kaynak kimliği: ${source.id}`);
+    expect(merged.dataset).toBe(built);
+    expect(merged.added).toBe(0);
+  });
+
+  it('rejects conflicting match metadata atomically during dataset merge', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const conflicting = {
+      ...built,
+      matches: built.matches.map(item => ({ ...item, videoHash: 'b'.repeat(64) }))
+    };
+    const merged = mergeReplayTrainingDatasets(built, conflicting);
+    expect(merged.errors).toContain(`Çakışan maç kimliği: ${built.matches[0].id}`);
+    expect(merged.dataset).toBe(built);
+    expect(merged.added).toBe(0);
+  });
+
 });
