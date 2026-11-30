@@ -4,6 +4,7 @@ import {
 } from './dataset-schema';
 import { SHA256_HEX, sha256Hex } from './sha256';
 import { createZip, readZip, type ZipInputEntry } from './zip';
+import { buildDatasetVideoMetadata, validateDatasetVideoMetadata, type DatasetVideoMetadata } from './dataset-metadata';
 
 export const DATASET_PACKAGE_KIND = 'clash-royale-ai.card-images';
 export const MANIFEST_FILE = 'manifest.json';
@@ -17,6 +18,8 @@ export type DatasetManifest = {
   records: DatasetImageRecord[];
   /** Image file path → SHA-256, duplicated from the records for explicit integrity checks. */
   imageHashes: Record<string, string>;
+  /** One auditable source summary per local video hash. */
+  videoMetadata: DatasetVideoMetadata[];
 };
 
 export type DatasetPackage = { zip: Uint8Array; manifest: DatasetManifest };
@@ -40,10 +43,13 @@ const README = [
 export async function buildDatasetPackage(
   records: DatasetImageRecord[],
   images: Map<string, Uint8Array>,
-  exportedAt = new Date().toISOString()
+  exportedAt = new Date().toISOString(),
+  videoMetadata = buildDatasetVideoMetadata(records)
 ): Promise<DatasetPackage> {
   if (!Number.isFinite(Date.parse(exportedAt))) throw new Error('Dışa aktarma zamanı geçersiz.');
   if (records.length > MAX_DATASET_RECORDS) throw new RangeError('Veri seti kayıt sınırını aşıyor.');
+  const metadataErrors = validateDatasetVideoMetadata(videoMetadata);
+  if (metadataErrors.length) throw new Error(`Video metadata geçersiz: ${metadataErrors.join(' ')}`);
   const imageHashes: Record<string, string> = {};
   const entries: ZipInputEntry[] = [];
   const modifiedAt = new Date(exportedAt);
@@ -68,7 +74,8 @@ export async function buildDatasetPackage(
     exportedAt,
     recordCount: records.length,
     records,
-    imageHashes
+    imageHashes,
+    videoMetadata
   };
   const encoder = new TextEncoder();
   const zip = createZip([
@@ -109,8 +116,15 @@ function parseManifest(raw: Uint8Array): { manifest?: DatasetManifest; errors: s
   if (!manifest.imageHashes || typeof manifest.imageHashes !== 'object' || Array.isArray(manifest.imageHashes)) {
     errors.push('Görüntü özet listesi eksik.');
   }
+  if (manifest.videoMetadata !== undefined) {
+    errors.push(...validateDatasetVideoMetadata(manifest.videoMetadata).map(error => `Video metadata: ${error}`));
+  }
   if (errors.length) return { errors };
-  return { manifest: manifest as unknown as DatasetManifest, errors: [] };
+  const records = manifest.records as DatasetImageRecord[];
+  const videoMetadata = manifest.videoMetadata === undefined
+    ? buildDatasetVideoMetadata(records)
+    : manifest.videoMetadata as DatasetVideoMetadata[];
+  return { manifest: { ...(manifest as unknown as DatasetManifest), videoMetadata }, errors: [] };
 }
 
 /**

@@ -101,10 +101,12 @@ describe('video-held-out split', () => {
     const split = splitDatasetByVideo(records, { testShare: 0.3 });
     expect(split.eligible).toBe(true);
     expect(split.leakage).toEqual([]);
-    expect(split.train.length + split.test.length).toBe(4);
+    expect(split.train.length + split.validation.length + split.test.length).toBe(4);
     for (const item of split.train) expect(split.trainVideos).toContain(item.videoHash);
     for (const item of split.test) expect(split.testVideos).toContain(item.videoHash);
     expect(split.trainVideos.filter(video => split.testVideos.includes(video))).toEqual([]);
+    expect(split.trainVideos.filter(video => split.validationVideos.includes(video))).toEqual([]);
+    expect(split.validationVideos.filter(video => split.testVideos.includes(video))).toEqual([]);
   });
 
   it('is deterministic for the same records', () => {

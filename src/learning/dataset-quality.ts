@@ -150,10 +150,13 @@ export function assessDatasetQuality(
 
 export type DatasetSplitReport = {
   train: DatasetImageRecord[];
+  validation: DatasetImageRecord[];
   test: DatasetImageRecord[];
   trainVideos: string[];
+  validationVideos: string[];
   testVideos: string[];
   trainMatches: string[];
+  validationMatches: string[];
   testMatches: string[];
   eligible: boolean;
   blockers: string[];
@@ -161,7 +164,7 @@ export type DatasetSplitReport = {
   leakage: string[];
 };
 
-export type SplitOptions = { testShare?: number };
+export type SplitOptions = { validationShare?: number; testShare?: number };
 
 /**
  * Deterministic video-held-out split. Every frame, slot and match of one source
@@ -169,44 +172,50 @@ export type SplitOptions = { testShare?: number };
  * training into evaluation.
  */
 export function splitDatasetByVideo(records: DatasetImageRecord[], options: SplitOptions = {}): DatasetSplitReport {
+  const validationShare = options.validationShare ?? 0.2;
   const testShare = options.testShare ?? 0.3;
   const empty: DatasetSplitReport = {
-    train: [], test: [], trainVideos: [], testVideos: [], trainMatches: [], testMatches: [],
+    train: [], validation: [], test: [], trainVideos: [], validationVideos: [], testVideos: [], trainMatches: [], validationMatches: [], testMatches: [],
     eligible: false, blockers: [], leakage: []
   };
-  if (!Number.isFinite(testShare) || testShare <= 0 || testShare >= 1) {
-    return { ...empty, blockers: ['Test oranı 0 ile 1 arasında olmalı.'] };
+  if (!Number.isFinite(validationShare) || validationShare < 0 || validationShare >= 1 || !Number.isFinite(testShare) || testShare <= 0 || testShare >= 1 || validationShare + testShare >= 1) {
+    return { ...empty, blockers: ['Validation ve test oranları 0 ile 1 arasında olmalı; toplamları 1’den küçük olmalı.'] };
   }
   const videos = [...new Set(records.map(record => record.videoHash))].sort();
   if (videos.length < 2) {
     return { ...empty, blockers: ['Video bazlı bölme için en az iki farklı video gerekli.'] };
   }
 
-  const testVideos = new Set(
-    videos.filter(video => parseInt(video.slice(0, 8), 16) / 0x100000000 < testShare)
-  );
-  if (!testVideos.size) testVideos.add(videos[videos.length - 1]);
-  if (testVideos.size === videos.length) testVideos.delete(videos[videos.length - 1]);
-
-  const train = records.filter(record => !testVideos.has(record.videoHash));
+  const validationCount = validationShare > 0 && videos.length >= 3 ? Math.max(1, Math.round(videos.length * validationShare)) : 0;
+  const testCount = Math.max(1, Math.min(videos.length - validationCount - 1, Math.round(videos.length * testShare)));
+  const validationVideos = new Set(videos.slice(0, validationCount));
+  const testVideos = new Set(videos.slice(validationCount, validationCount + testCount));
+  const train = records.filter(record => !validationVideos.has(record.videoHash) && !testVideos.has(record.videoHash));
+  const validation = records.filter(record => validationVideos.has(record.videoHash));
   const test = records.filter(record => testVideos.has(record.videoHash));
   const matchKeys = (items: DatasetImageRecord[]): string[] =>
     [...new Set(items.map(item => JSON.stringify([item.videoHash, item.matchId.trim()])))].sort();
   const trainMatches = matchKeys(train);
+  const validationMatches = matchKeys(validation);
   const testMatches = matchKeys(test);
-  const leakage = trainMatches.filter(key => testMatches.includes(key));
+  const partitions = [trainMatches, validationMatches, testMatches];
+  const leakage = partitions.flatMap((partition, index) => partition.filter(key => partitions.some((other, otherIndex) => otherIndex > index && other.includes(key))));
 
   const blockers: string[] = [];
   if (!train.length) blockers.push('Eğitim bölümünde görüntü yok.');
+  if (validationShare > 0 && !validation.length) blockers.push('Validation bölümünde görüntü yok.');
   if (!test.length) blockers.push('Test bölümünde görüntü yok.');
-  if (leakage.length) blockers.push('Aynı maçtan görüntüler hem eğitim hem test bölümüne dağılmış.');
+  if (leakage.length) blockers.push('Aynı maçtan görüntüler farklı bölümlere dağılmış.');
 
   return {
     train,
+    validation,
     test,
     trainVideos: [...new Set(train.map(item => item.videoHash))].sort(),
+    validationVideos: [...new Set(validation.map(item => item.videoHash))].sort(),
     testVideos: [...new Set(test.map(item => item.videoHash))].sort(),
     trainMatches,
+    validationMatches,
     testMatches,
     eligible: blockers.length === 0,
     blockers,

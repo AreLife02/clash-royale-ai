@@ -52,6 +52,13 @@ describe('dataset package export and import', () => {
     const { records, images } = await buildRecords();
     const { zip, manifest } = await buildDatasetPackage(records, images, '2026-11-30T00:00:00.000Z');
     expect(manifest.recordCount).toBe(2);
+    expect(manifest.videoMetadata).toEqual([expect.objectContaining({
+      videoHash: VIDEO_HASH,
+      sourceId: 'source-a',
+      matchIds: ['match-1'],
+      players: ['blue'],
+      recordCount: 2
+    })]);
     expect(Object.keys(manifest.imageHashes).sort()).toEqual(records.map(record => record.imageFile).sort());
     const names = readZip(zip).entries.map(entry => entry.name);
     expect(names).toContain(MANIFEST_FILE);
@@ -65,6 +72,7 @@ describe('dataset package export and import', () => {
     const parsed = await parseDatasetPackage(zip);
     expect(parsed.errors).toEqual([]);
     expect(parsed.records).toEqual(records);
+    expect(parsed.manifest?.videoMetadata[0].videoHash).toBe(VIDEO_HASH);
     expect(parsed.records.map(record => record.slotIndex).sort()).toEqual([0, 2]);
     expect(parsed.records[0].sessionId).toBe('1764470400000');
     for (const record of records) expect(parsed.images.get(record.id)).toEqual(JPEG);

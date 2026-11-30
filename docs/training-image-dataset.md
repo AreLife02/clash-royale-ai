@@ -50,6 +50,7 @@ Tek bir ZIP dosyası:
 
 ```
 manifest.json     şema sürümü, dışa aktarma zamanı, kayıtlar ve görüntü SHA-256 listesi
+                  ayrıca her video hash'i için kaynak, maç, oyuncu ve kayıt özeti
 README.txt        paketin ne olduğu ve ne olmadığı
 images/<id>.jpg   gerçek kırpılmış JPEG görüntüler
 ```
@@ -73,8 +74,11 @@ içe aktarılırsa atlanır.
 
 Rapor şunları gösterir: geçerli görüntü sayısı, kart/video/maç başına dağılım, sınıf
 dengesizliği, tek videonun baskınlığı, aynı piksel içeriğinin tekrarı, köken bilgisi
-eksikleri ve dışlama nedenleri. Bölme işlemi video SHA-256'sına göre deterministik
-yapılır; aynı videodan gelen tüm kareler tek bölümde kalır.
+eksikleri ve dışlama nedenleri. Manifestteki video metadata özeti her yerel video
+hash'ini kaynak kimliği, kaynak kataloğundaki başlık/URL bilgisi, maç kimlikleri,
+oyuncu tarafları ve kayıt sayısıyla ilişkilendirir. Bölme işlemi video SHA-256'sına
+göre deterministik train/validation/test grupları üretir; aynı videodan gelen tüm
+kareler tek bölümde kalır.
 
 ## Güvenli dosya erişimi
 

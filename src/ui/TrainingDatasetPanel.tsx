@@ -8,6 +8,8 @@ import { assessDatasetQuality, splitDatasetByVideo } from '../learning/dataset-q
 import type { DatasetExclusion, DatasetImageRecord } from '../learning/dataset-schema';
 import type { CardVisualSample } from '../learning/vision';
 import { encodeJpegCrop } from './jpeg-crop';
+import { replaySources } from '../learning/sources';
+import { buildDatasetVideoMetadata } from '../learning/dataset-metadata';
 
 function cardName(key: string): string {
   return cardsByKey.get(key)?.name ?? key;
@@ -28,7 +30,7 @@ export { loadStoredDataset } from '../learning/dataset-store';
 async function persistDataset(records: DatasetImageRecord[], images: Map<string, Uint8Array>): Promise<string | null> {
   if (!window.crDataset) return 'Veri seti yalnızca masaüstü uygulamasında saklanabilir.';
   if (!records.length) return null;
-  const { zip } = await buildDatasetPackage(records, images);
+  const { zip } = await buildDatasetPackage(records, images, new Date().toISOString(), buildDatasetVideoMetadata(records, replaySources));
   const result = await window.crDataset.writeStore(bytesToBase64(zip));
   return result.error ?? null;
 }
@@ -134,11 +136,11 @@ export default function TrainingDatasetPanel({
     if (!records.length) { setMessage('Dışa aktarılacak doğrulanmış görüntü kaydı yok.'); return; }
     setBusy(true);
     try {
-      const { zip } = await buildDatasetPackage(records, images);
+      const { zip, manifest } = await buildDatasetPackage(records, images, new Date().toISOString(), buildDatasetVideoMetadata(records, replaySources));
       const result = await window.crDataset.savePackage(`clash-royale-dataset-${dateStamp()}.zip`, bytesToBase64(zip));
       if (result.cancelled) setMessage('Dışa aktarma iptal edildi.');
       else if (result.error) setMessage(`Dışa aktarma başarısız: ${result.error}`);
-      else setMessage(`${records.length} görüntü ve manifest kaydedildi: ${result.path}`);
+      else setMessage(`${records.length} görüntü, ${manifest.videoMetadata.length} video metadata kaydı ve manifest kaydedildi: ${result.path}`);
     } catch (error) {
       setMessage(`Dışa aktarma başarısız: ${String(error)}`);
     } finally {
@@ -206,8 +208,12 @@ export default function TrainingDatasetPanel({
             {quality.warnings.map((warning, index) => <p key={index} className="dataset-warning">{warning}</p>)}
             {quality.blockers.map((blocker, index) => <p key={index} className="dataset-blocker">{blocker}</p>)}
             <p className="vision-region-hint">
-              Video bazlı bölme: {split.trainVideos.length} eğitim videosu / {split.testVideos.length} test videosu.
+              Video bazlı bölme: {split.trainVideos.length} eğitim / {split.validationVideos.length} validation / {split.testVideos.length} test videosu.
               {split.leakage.length ? ` Sızıntı: ${split.leakage.length}` : ' Aynı videodan gelen kareler tek bölümde kalır.'}
+            </p>
+            <p className="vision-region-hint">
+              Bölüm kayıtları: {split.train.length} eğitim / {split.validation.length} validation / {split.test.length} test.
+              {split.blockers.length ? ` ${split.blockers.join(' ')}` : ' Pilot ayrım hazır.'}
             </p>
           </div>
         </>
