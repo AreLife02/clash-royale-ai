@@ -30,4 +30,18 @@ describe('human-reviewed card events', () => {
  it('migrates legacy decisions without IDs to stable IDs', () => { const legacy = { frameKey: 'legacy-frame', timestampMs: 500, decision: 'not-card', updatedAt: '2026-01-01T00:00:00.000Z' }; const migrated = normalizeStoredReviewHistory([legacy]); expect(migrated).toHaveLength(1); expect(migrated[0].id).toMatch(/^legacy-/); });
  it('escapes spreadsheet formula prefixes in CSV exports', () => { const record: ReviewDecision = { id: 'r1', frameKey: '=IMPORTXML(1)', timestampMs: 0, decision: 'not-card', updatedAt: '2026-01-01T00:00:00.000Z' }; expect(reviewHistoryToCsv([record])).toContain("'=IMPORTXML(1)"); });
  it('sorts distinct events by video timestamp', () => { const a = createVerifiedCardPlayEvent(input), b = createVerifiedCardPlayEvent({ ...input, timestampMs: 20000, cardKey: 'knight' }), c = createVerifiedCardPlayEvent({ ...input, timestampMs: 5000, cardKey: 'archers' }); expect(appendVerifiedReplayEvent([a, b], c).map(event => event.timestampMs)).toEqual([5000, 12500, 20000]); });
+
+ it('orders review decisions by actual instant across UTC offsets', () => {
+  const earlier: ReviewDecision = { id: 'offset-earlier', frameKey: 'offset-frame', timestampMs: 1000, decision: 'not-card', updatedAt: '2026-01-01T01:30:00+02:00' };
+  const later: ReviewDecision = { ...earlier, id: 'offset-later', decision: 'verified', updatedAt: '2025-12-31T23:45:00Z' };
+  const history = appendReviewDecision(appendReviewDecision([], later), earlier);
+  expect(latestReviewDecision(history, 'offset-frame')?.id).toBe('offset-later');
+  expect(history.at(-1)?.id).toBe('offset-later');
+ });
+ it('imports an identical review decision when JSON property order differs', () => {
+  const local: ReviewDecision = { id: 'order-independent', frameKey: 'frame-order', timestampMs: 1500, decision: 'verified', sourceId: 's', matchId: 'm', player: 'blue', videoId: 'a'.repeat(64), fileName: 'frame-000001.jpg', cardKey: 'hog-rider', eventId: 'event-order', elixirBefore: 8, updatedAt: '2026-01-01T00:00:00.000Z' };
+  const reordered = { updatedAt: local.updatedAt, eventId: local.eventId, elixirBefore: local.elixirBefore, cardKey: local.cardKey, fileName: local.fileName, videoId: local.videoId, player: local.player, matchId: local.matchId, sourceId: local.sourceId, decision: local.decision, timestampMs: local.timestampMs, frameKey: local.frameKey, id: local.id };
+  const raw = JSON.stringify({ schemaVersion: 1, recordCount: 1, decisions: [reordered] });
+  expect(importReviewHistory(raw, [local])).toMatchObject({ added: 0, skipped: 1, errors: [] });
+ });
 });
