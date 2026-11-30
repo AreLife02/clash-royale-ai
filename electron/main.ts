@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { hashVideoFile } from './video-identity';
-import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from './frame-sampling';
+import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, VFR_OUTPUT_SYNC_ARGS, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from './frame-sampling';
 import { promisify } from 'node:util';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -27,16 +27,22 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
   const args = [
     '-hide_banner', '-loglevel', 'info', '-i', selection.filePaths[0],
     '-vf', `select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,${intervalSeconds})',showinfo`,
-    '-fps_mode', 'vfr',
+    ...VFR_OUTPUT_SYNC_ARGS,
     '-frames:v', String(MAX_EXTRACTED_FRAMES), '-q:v', '4', outputPattern
   ];
 
+  let durationSeconds = Number.NaN;
   try {
     const probe = await execFileAsync('ffprobe', [
       '-v', 'error', '-show_entries', 'format=duration',
       '-of', 'default=noprint_wrappers=1:nokey=1', selection.filePaths[0]
     ], { timeout: 30_000, maxBuffer: 1024 * 1024 });
-    const durationSeconds = Number(probe.stdout.trim());
+    durationSeconds = Number(probe.stdout.trim());
+  } catch {
+    // FFprobe is optional; use a conservative fallback timeout when duration is unavailable.
+  }
+
+  try {
     const extraction = await execFileAsync('ffmpeg', args, {
       timeout: extractionTimeoutMs(durationSeconds),
       maxBuffer: 16 * 1024 * 1024
