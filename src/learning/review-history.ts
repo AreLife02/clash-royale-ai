@@ -52,21 +52,30 @@ export type ReviewHistoryImportReport = {
   skipped: number;
 };
 
+const MAX_REVIEW_IMPORT_CHARACTERS = 5 * 1024 * 1024;
+const MAX_REVIEW_IMPORT_RECORDS = 100_000;
+const REVIEW_DECISION_FIELDS = ['id', 'frameKey', 'timestampMs', 'decision', 'updatedAt', 'sourceId', 'matchId', 'player', 'fileName', 'videoId', 'cardKey', 'suggestedCardKey', 'eventId', 'elixirBefore'] as const;
+
+function hasOnlyReviewFields(value: Record<string, unknown>): boolean {
+  return Object.keys(value).every(key => (REVIEW_DECISION_FIELDS as readonly string[]).includes(key));
+}
+
 function isOptionalString(value: unknown): boolean {
   return value === undefined || typeof value === 'string';
 }
 
 function normalizeImportedDecision(value: unknown, index: number): ReviewDecision | null {
-  if (!value || typeof value !== 'object') return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const item = value as Record<string, unknown>;
-  if (typeof item.frameKey !== 'string' || !item.frameKey.trim()) return null;
-  if (typeof item.timestampMs !== 'number' || !Number.isFinite(item.timestampMs) || item.timestampMs < 0) return null;
+  if (!hasOnlyReviewFields(item)) return null;
+  if (typeof item.frameKey !== 'string' || !item.frameKey.trim() || item.frameKey.length > 512) return null;
+  if (typeof item.timestampMs !== 'number' || !Number.isSafeInteger(item.timestampMs) || item.timestampMs < 0) return null;
   if (item.decision !== 'verified' && item.decision !== 'not-card') return null;
   if (typeof item.updatedAt !== 'string' || !Number.isFinite(Date.parse(item.updatedAt))) return null;
-  if (item.id !== undefined && (typeof item.id !== 'string' || !item.id.trim())) return null;
+  if (item.id !== undefined && (typeof item.id !== 'string' || !item.id.trim() || item.id.length > 512)) return null;
   if (item.player !== undefined && item.player !== 'blue' && item.player !== 'red') return null;
   for (const key of ['sourceId', 'matchId', 'videoId', 'fileName', 'cardKey', 'suggestedCardKey', 'eventId']) {
-    if (!isOptionalString(item[key])) return null;
+    if (!isOptionalString(item[key]) || (typeof item[key] === 'string' && item[key].length > 512)) return null;
   }
   if (item.elixirBefore !== undefined && (typeof item.elixirBefore !== 'number' || !Number.isFinite(item.elixirBefore) || item.elixirBefore < 0 || item.elixirBefore > 10)) return null;
   const legacyId = ['legacy', item.frameKey, item.timestampMs, item.decision, item.updatedAt, index].map(part => encodeURIComponent(String(part))).join('-');
@@ -94,6 +103,7 @@ export function normalizeStoredReviewHistory(value: unknown): ReviewDecision[] {
 }
 
 export function importReviewHistory(raw: string, existing: ReviewDecision[]): ReviewHistoryImportReport {
+  if (typeof raw !== 'string' || raw.length > MAX_REVIEW_IMPORT_CHARACTERS) return { decisions: existing, errors: ['İnceleme geçmişi dosyası izin verilen boyut sınırını aşıyor.'], added: 0, skipped: 0 };
   const errors: string[] = [];
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { return { decisions: existing, errors: ['İnceleme geçmişi JSON biçiminde değil.'], added: 0, skipped: 0 }; }
@@ -101,8 +111,13 @@ export function importReviewHistory(raw: string, existing: ReviewDecision[]): Re
     return { decisions: existing, errors: ['Geçersiz inceleme geçmişi dosyası.'], added: 0, skipped: 0 };
   }
   const envelope = payload as Record<string, unknown>;
-  if (envelope.schemaVersion !== 1 || !Array.isArray(envelope.decisions)) {
+  if (Object.keys(envelope).some(key => !['schemaVersion', 'exportedAt', 'recordCount', 'decisions'].includes(key)) ||
+      envelope.schemaVersion !== 1 || !Array.isArray(envelope.decisions)) {
     return { decisions: existing, errors: ['Desteklenmeyen geçmiş sürümü veya karar listesi eksik.'], added: 0, skipped: 0 };
+  }
+  if (envelope.decisions.length > MAX_REVIEW_IMPORT_RECORDS) return { decisions: existing, errors: ['İnceleme geçmişi kayıt sınırını aşıyor.'], added: 0, skipped: 0 };
+  if (envelope.exportedAt !== undefined && (typeof envelope.exportedAt !== 'string' || !Number.isFinite(Date.parse(envelope.exportedAt)))) {
+    return { decisions: existing, errors: ['Dışa aktarma zamanı geçersiz.'], added: 0, skipped: 0 };
   }
   if (envelope.recordCount !== undefined && envelope.recordCount !== envelope.decisions.length) {
     return { decisions: existing, errors: ['Kayıt sayısı dosya içeriğiyle eşleşmiyor.'], added: 0, skipped: 0 };
