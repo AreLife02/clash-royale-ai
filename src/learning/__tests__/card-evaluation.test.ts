@@ -32,6 +32,15 @@ describe('grouped card classifier evaluation', () => {
     if (report.status === 'insufficient-data') expect(report.groupCount).toBe(1);
   });
 
+  it('normalizes group IDs so whitespace cannot split one video into separate folds', () => {
+    const report = evaluateCardClassifier([
+      grouped('video-a', 'knight', 0),
+      grouped(' video-a ', 'archers', 1)
+    ], thresholds);
+    expect(report.status).toBe('insufficient-data');
+    if (report.status === 'insufficient-data') expect(report.groupCount).toBe(1);
+  });
+
   it('never lets samples from the same group serve as their own reference', () => {
     const report = evaluateCardClassifier([
       grouped('A', 'knight', 0), grouped('A', 'knight', 0),
@@ -105,6 +114,12 @@ describe('threshold sweep and selection', () => {
       entry(0.05, 30, 0.3, 1), entry(0.1, 60, 0.6, 0.97), entry(0.2, 90, 0.9, 0.8)
     ]);
     expect(picked?.thresholds.maxDistance).toBe(0.1);
+  });
+
+  it('rejects invalid threshold selection requirements', () => {
+    expect(() => selectClassifierThresholds([], { minConfidentAccuracy: 1.1 })).toThrow();
+    expect(() => selectClassifierThresholds([], { minConfidentSamples: 0 })).toThrow();
+    expect(() => selectClassifierThresholds([], { minConfidentSamples: 1.5 })).toThrow();
   });
 
   it('refuses to select when evidence is too thin or accuracy too low', () => {
