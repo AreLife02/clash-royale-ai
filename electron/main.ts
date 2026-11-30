@@ -89,6 +89,7 @@ type DatasetExportExample = {
   sourceId: string;
   matchId: string;
   player: 'blue' | 'red';
+  videoId: string;
   cardKey: string;
   eventId: string;
   elixirBefore?: number;
@@ -118,6 +119,7 @@ async function exportReviewedDataset(request: unknown) {
         typeof item.sourceId !== 'string' || !item.sourceId.trim() ||
         typeof item.matchId !== 'string' || !item.matchId.trim() ||
         (item.player !== 'blue' && item.player !== 'red') ||
+        typeof item.videoId !== 'string' || !item.videoId.trim() ||
         typeof item.cardKey !== 'string' || !item.cardKey.trim() ||
         typeof item.eventId !== 'string' || !item.eventId.trim() ||
         (item.elixirBefore !== undefined &&
