@@ -46,6 +46,27 @@ class DatasetTests(unittest.TestCase):
             self.assertEqual(len(records), 1)
             self.assertEqual(images[records[0].id], item["_bytes"])
 
+    def test_rejects_tampered_image_bytes(self):
+        item = record(0, "a" * 64)
+        manifest = {"kind": "clash-royale-ai.card-images", "schemaVersion": 2, "exportedAt": "2026-11-30T00:00:00Z", "recordCount": 1, "records": [{k: v for k, v in item.items() if k != "_bytes"}], "imageHashes": {item["imageFile"]: item["imageSha256"]}, "videoMetadata": []}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "tampered.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("manifest.json", json.dumps(manifest))
+                archive.writestr(item["imageFile"], item["_bytes"] + b"tampered")
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                load_package(path)
+
+    def test_rejects_machine_proposed_records(self):
+        item = record(0, "a" * 64); item["annotation"] = "machine-proposed"
+        manifest = {"kind": "clash-royale-ai.card-images", "schemaVersion": 2, "exportedAt": "2026-11-30T00:00:00Z", "recordCount": 1, "records": [{k: v for k, v in item.items() if k != "_bytes"}], "imageHashes": {item["imageFile"]: item["imageSha256"]}, "videoMetadata": []}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "machine.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("manifest.json", json.dumps(manifest)); archive.writestr(item["imageFile"], item["_bytes"])
+            with self.assertRaisesRegex(ValueError, "insan doğrulamalı"):
+                load_package(path)
+
     def test_split_is_deterministic_and_video_held_out(self):
         records = []
         for index, video in enumerate(["a" * 64, "b" * 64, "c" * 64, "d" * 64]):

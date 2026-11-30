@@ -213,8 +213,9 @@ async function startCardModelTraining() {
   await mkdir(outputDir, { recursive: true });
   const python = process.env.CLASH_ROYALE_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
   const pythonRoot = path.join(app.getAppPath(), 'python');
+  const smokeArgs = process.env.CR_TRAINING_SMOKE === '1' ? ['--epochs', '1', '--image-size', '16', '--min-records', '1', '--min-videos', '3', '--cpu'] : [];
   try {
-    await execFileAsync(python, ['-m', 'clash_royale_ml.train', '--dataset', dataset, '--output-dir', outputDir], {
+    await execFileAsync(python, ['-m', 'clash_royale_ml.train', '--dataset', dataset, '--output-dir', outputDir, ...smokeArgs], {
       cwd: app.getAppPath(),
       env: { ...process.env, PYTHONPATH: [pythonRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) },
       timeout: 2 * 60 * 60 * 1000,
@@ -318,7 +319,11 @@ app.whenReady().then(() => {
   ipcMain.handle('dataset:write-samples', (_event, json: unknown) => writeSamplesStore(json));
   ipcMain.handle('training:start', () => startCardModelTraining());
   ipcMain.handle('discovery:youtube-search', (_event, apiKey: unknown, query: unknown, publishedAfter: unknown) => discoverYouTubeVideos(apiKey, query, publishedAfter));
-  createWindow();
+  if (process.env.CR_TRAINING_SMOKE === '1') {
+    void startCardModelTraining().then(result => { console.log(`[training-smoke] ${JSON.stringify(result)}`); app.quit(); });
+  } else {
+    createWindow();
+  }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
