@@ -93,6 +93,16 @@ describe('replay frame sampling', () => {
     expect(describeExtractionFailure({ code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }).kind).toBe('output-too-large');
   });
 
+  it('keeps the final FFmpeg diagnostic when multiline metadata is long', () => {
+    const metadata = 'Input metadata '.repeat(40);
+    const failure = describeExtractionFailure({
+      stderr: `${metadata}\nDuration: 00:01:00.00\nOutput file #0 does not contain any stream`,
+      message: 'Command failed'
+    });
+    expect(failure.message).toContain('Output file #0 does not contain any stream');
+    expect(failure.message).not.toContain('Input metadata');
+  });
+
   it('uses the stderr tail and never the full command line', () => {
     const failure = describeExtractionFailure({ stderr: 'line one\nline two\nInvalid data found when processing input', message: 'Command failed: ffmpeg -i C:\\secret\\video.mp4' });
     expect(failure.message).toContain('Invalid data found');
