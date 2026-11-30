@@ -193,14 +193,15 @@ export async function parseDatasetPackage(zip: Uint8Array): Promise<DatasetPacka
 export type DatasetMergeReport = {
   records: DatasetImageRecord[];
   added: number;
+  replaced: number;
   skipped: number;
   errors: string[];
 };
 
 /**
- * Merges imported records without mutating existing data on conflict. Identical
- * duplicates are skipped; the same frame/slot with a different card or pixels is
- * a conflict that rejects the merge.
+ * Merges records without mutating existing data on conflict. Exact duplicates
+ * are skipped. A human correction may replace the crop for the same card/frame
+ * slot, while a different card label remains a hard conflict.
  */
 export function mergeDatasetRecords(
   existing: DatasetImageRecord[],
@@ -210,21 +211,30 @@ export function mergeDatasetRecords(
   for (const record of existing) byIdentity.set(datasetRecordIdentity(record), record);
 
   const errors: string[] = [];
-  const additions: DatasetImageRecord[] = [];
+  let added = 0;
+  let replaced = 0;
   let skipped = 0;
   for (const record of incoming) {
     const identity = datasetRecordIdentity(record);
     const previous = byIdentity.get(identity);
     if (previous) {
-      if (previous.id === record.id && previous.cardKey === record.cardKey && previous.imageSha256 === record.imageSha256) skipped += 1;
-      else errors.push(`Aynı kare ve yuva için çakışan etiket: ${record.frameFileName} (${record.cardKey} / ${previous.cardKey})`);
+      if (previous.id === record.id && previous.cardKey === record.cardKey && previous.imageSha256 === record.imageSha256) {
+        skipped += 1;
+      } else if (previous.cardKey === record.cardKey) {
+        // The same labelled slot was re-cropped by a human. Keep only the newest
+        // verified crop so one frame/slot has one canonical training image.
+        byIdentity.set(identity, record);
+        replaced += 1;
+      } else {
+        errors.push(`Aynı kare ve yuva için çakışan etiket: ${record.frameFileName} (${record.cardKey} / ${previous.cardKey})`);
+      }
       continue;
     }
     byIdentity.set(identity, record);
-    additions.push(record);
+    added += 1;
   }
-  if (errors.length) return { records: existing, added: 0, skipped: 0, errors };
-  const records = [...existing, ...additions].sort((left, right) =>
+  if (errors.length) return { records: existing, added: 0, replaced: 0, skipped: 0, errors };
+  const records = [...byIdentity.values()].sort((left, right) =>
     left.timestampMs - right.timestampMs || left.id.localeCompare(right.id));
-  return { records, added: additions.length, skipped, errors: [] };
+  return { records, added, replaced, skipped, errors: [] };
 }
