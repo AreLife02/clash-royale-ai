@@ -148,6 +148,13 @@ footer { margin-top: 20px; color: #65748b; font-size: 10px; text-align: center; 
 .review-import-button input { display: none; }
 
 .vision-region-hint { margin: 8px 0 0; color: #9aaac1; font-size: 10px; line-height: 1.5; }
+.arena-labeler { margin-top: 14px; padding: 12px; border: 1px solid #405b78; border-radius: 9px; background: #172332; color: #c2d4eb; font-size: 10px; }
+.arena-labeler .section-title { margin-bottom: 8px; }
+.arena-labeler .section-title p { margin: 4px 0 0; color: #9eb0c8; line-height: 1.5; }
+.arena-label-image-wrap { position: relative; max-width: 720px; margin: 8px 0; cursor: crosshair; }
+.arena-label-image { display: block; width: 100%; max-height: 420px; object-fit: contain; background: #080b10; border-radius: 8px; }
+.arena-label-crosshair { position: absolute; width: 14px; height: 14px; transform: translate(-50%, -50%); border: 2px solid #ffcf66; border-radius: 50%; box-shadow: 0 0 0 2px #172332; pointer-events: none; }
+.arena-labeler ul { margin: 8px 0 0; padding-left: 18px; color: #a9c5ff; }
 
 
 .temporal-review { margin-top: 14px; padding: 12px; border: 1px solid #66552b; border-radius: 9px; background: #211e18; color: #d7c89e; font-size: 10px; }

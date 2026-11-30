@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent } from 'react';
 import { cards } from '../data/catalog';
 import { replaySources } from '../learning/sources';
 import { createReviewFrameKey, createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
@@ -13,6 +13,7 @@ import {
 } from '../learning/vision';
 import { observeLiveFrame } from '../learning/live-perception';
 import type { LiveGameState } from '../engine/live-state';
+import { applyManualArenaObservations, type ArenaUnitLabel } from '../learning/arena-observations';
 
 type Frame = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
 type SlotPrediction = { slotIndex: HandSlotIndex; matches: ReturnType<typeof rankCardMatches> };
@@ -81,6 +82,15 @@ export default function CardVisionLab({
   const [elixirBefore, setElixirBefore] = useState('');
   const [busy, setBusy] = useState(false);
   const [savingSample, setSavingSample] = useState(false);
+  const [arenaLabels, setArenaLabels] = useState<ArenaUnitLabel[]>([]);
+  const [arenaPoint, setArenaPoint] = useState({ x: 0.5, y: 0.5 });
+  const [arenaCardKey, setArenaCardKey] = useState(cards.find(card => !card.special)?.key ?? 'knight');
+  const [arenaPlayer, setArenaPlayer] = useState<'self' | 'opponent'>('opponent');
+  const [arenaLane, setArenaLane] = useState<'left' | 'right' | 'middle' | 'unknown'>('unknown');
+  const [arenaHpRatio, setArenaHpRatio] = useState('');
+  const [towerLeftHp, setTowerLeftHp] = useState('');
+  const [towerRightHp, setTowerRightHp] = useState('');
+  const [towerKingHp, setTowerKingHp] = useState('');
   const savingSampleRef = useRef(false);
   const [message, setMessage] = useState('');
   const analysisRunRef = useRef(0);
@@ -112,6 +122,49 @@ export default function CardVisionLab({
       localStorage.setItem(REGION_STORAGE_KEY, JSON.stringify(next));
       return next;
     });
+  }
+  function chooseArenaPoint(event: MouseEvent<HTMLImageElement>) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    setArenaPoint({
+      x: Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
+      y: Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height))
+    });
+  }
+  function addArenaLabel() {
+    if (!selectedFrame) { setMessage('Önce arena etiketi için bir kare seç.'); return; }
+    const parsedHp = arenaHpRatio === '' ? null : Number(arenaHpRatio);
+    if (parsedHp !== null && (!Number.isFinite(parsedHp) || parsedHp < 0 || parsedHp > 1)) {
+      setMessage('Birlik can oranı 0 ile 1 arasında olmalı.');
+      return;
+    }
+    const label: ArenaUnitLabel = {
+      id: `manual-unit-${selectedFrame.timestampMs}-${arenaLabels.length + 1}`,
+      player: arenaPlayer,
+      cardKey: arenaCardKey,
+      position: arenaPoint,
+      lane: arenaLane,
+      hpRatio: parsedHp
+    };
+    setArenaLabels(current => [...current, label]);
+    setMessage(`Arena etiketi eklendi: ${label.cardKey ?? 'bilinmeyen birlik'} (${Math.round(label.position.x * 100)}%, ${Math.round(label.position.y * 100)}%).`);
+  }
+  function numericTower(value: string): number | undefined {
+    if (value.trim() === '') return undefined;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined;
+  }
+  const selectedTowerLabels = {
+    leftHp: numericTower(towerLeftHp),
+    rightHp: numericTower(towerRightHp),
+    kingHp: numericTower(towerKingHp)
+  };
+  function clearArenaLabels() {
+    setArenaLabels([]);
+    setTowerLeftHp('');
+    setTowerRightHp('');
+    setTowerKingHp('');
+    setMessage('Arena ve kule insan etiketleri temizlendi.');
   }
   function saveDecision(decision: ReviewDecision) {
     const next = appendReviewDecision(decisions, decision);
@@ -212,6 +265,9 @@ export default function CardVisionLab({
               { dataUrl: frame.dataUrl, capturedAtMs: frame.timestampMs, matchId },
               { regions: { hand: regions.hand }, samples }
             );
+            if (selectedFrame?.timestampMs === frame.timestampMs) {
+              liveState = applyManualArenaObservations(liveState, arenaLabels, selectedTowerLabels);
+            }
           } catch { /* The raw prediction remains useful even when state assembly fails. */ }
         }
         results.push({
@@ -302,6 +358,26 @@ export default function CardVisionLab({
         </div>
       </div>
       <p className="vision-region-hint">{activeRegion === 'hand' ? 'Kart örnekleri bu alandan alınır ve yalnızca aynı alanın örnekleriyle karşılaştırılır.' : activeRegion === 'arena' ? 'Arena kırpımı ayrı ayarlanır; bu sürüm arena olaylarını henüz otomatik sınıflandırmaz.' : 'Kule kırpımı ayrı ayarlanır; bu sürüm kule canını henüz okumaz.'}</p>
+      <div className="arena-labeler">
+        <div className="section-title"><div><strong>Arena ve kule insan etiketleri</strong><p>Kare üzerinde birliğin konumuna tıkla. Bu etiketler otomatik algılama sonucu değildir; yalnızca seçili karedeki LiveGameState’i doğrulamak için kullanılır.</p></div><span className="pill">{arenaLabels.length} birlik</span></div>
+        {selectedFrame?.dataUrl ? <div className="arena-label-image-wrap">
+          <img src={selectedFrame.dataUrl} alt="Arena etiketi için seçili kare" className="arena-label-image" onClick={chooseArenaPoint} />
+          <span className="arena-label-crosshair" style={{ left: `${arenaPoint.x * 100}%`, top: `${arenaPoint.y * 100}%` }} />
+        </div> : <p>Etiketleme için Replay Lab galeriden bir kare seç.</p>}
+        <div className="vision-controls">
+          <label>Birlik kartı<select value={arenaCardKey} onChange={event => setArenaCardKey(event.target.value)}>{availableCards.map(card => <option value={card.key} key={card.key}>{card.name}</option>)}</select></label>
+          <label>Taraf<select value={arenaPlayer} onChange={event => setArenaPlayer(event.target.value as 'self' | 'opponent')}><option value="self">Benim</option><option value="opponent">Rakip</option></select></label>
+          <label>Koridor<select value={arenaLane} onChange={event => setArenaLane(event.target.value as 'left' | 'right' | 'middle' | 'unknown')}><option value="unknown">Bilinmiyor</option><option value="left">Sol</option><option value="middle">Orta</option><option value="right">Sağ</option></select></label>
+          <label>Can oranı (0–1)<input value={arenaHpRatio} onChange={event => setArenaHpRatio(event.target.value)} placeholder="bilinmiyor" /></label>
+        </div>
+        <div className="vision-actions"><button type="button" onClick={addArenaLabel} disabled={!selectedFrame?.dataUrl}>Konumdaki birliği etiketle</button><button type="button" className="vision-clear" onClick={clearArenaLabels} disabled={!arenaLabels.length && !towerLeftHp && !towerRightHp && !towerKingHp}>Etiketleri temizle</button></div>
+        <div className="vision-controls">
+          <label>Sol kule HP<input value={towerLeftHp} onChange={event => setTowerLeftHp(event.target.value)} placeholder="bilinmiyor" /></label>
+          <label>Sağ kule HP<input value={towerRightHp} onChange={event => setTowerRightHp(event.target.value)} placeholder="bilinmiyor" /></label>
+          <label>Kral kulesi HP<input value={towerKingHp} onChange={event => setTowerKingHp(event.target.value)} placeholder="bilinmiyor" /></label>
+        </div>
+        {!!arenaLabels.length && <ul>{arenaLabels.map(label => <li key={label.id}>{label.player === 'self' ? 'Benim' : 'Rakip'} · {cards.find(card => card.key === label.cardKey)?.name ?? label.cardKey} · ({Math.round(label.position.x * 100)}%, {Math.round(label.position.y * 100)}%)</li>)}</ul>}
+      </div>
       <div className="vision-actions">
         <button type="button" onClick={saveLabelledSample} disabled={busy || savingSample || !selectedFrame?.dataUrl || activeRegion !== 'hand'}>Seçili kareyi bu kart olarak etiketle</button>
         <button type="button" onClick={analyzeFrames} disabled={busy || savingSample || !frames.some(frame => frame.dataUrl)}>Yüklü kareleri karşılaştır</button>
