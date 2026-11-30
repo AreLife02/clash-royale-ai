@@ -24,6 +24,7 @@ export type DatasetImageRecord = {
   id: string;
   cardKey: string;
   annotation: 'human-verified';
+  verification: 'human-verified-hand-presence';
   sourceId: string;
   matchId: string;
   player: 'blue' | 'red';
@@ -49,6 +50,7 @@ export type DatasetImageRecord = {
 
 export type DatasetExclusionReason =
   | 'missing-card-label'
+  | 'missing-human-verification'
   | 'unknown-card-key'
   | 'non-hand-sample'
   | 'legacy-whole-hand-sample'
@@ -100,6 +102,7 @@ export function validateDatasetRecord(value: unknown): string[] {
   if (typeof record.id !== 'string' || !RECORD_ID.test(record.id)) errors.push('Kayıt kimliği geçersiz.');
   if (typeof record.cardKey !== 'string' || !record.cardKey.trim()) errors.push('Kart etiketi eksik.');
   if (record.annotation !== 'human-verified') errors.push('Yalnızca insan doğrulamalı kayıtlar kabul edilir.');
+  if (record.verification !== 'human-verified-hand-presence') errors.push('İnsan doğrulamalı el gözlemi kanıtı eksik veya geçersiz.');
   if (typeof record.sourceId !== 'string' || !record.sourceId.trim()) errors.push('Kaynak video kimliği eksik.');
   if (typeof record.matchId !== 'string' || !record.matchId.trim()) errors.push('Maç kimliği eksik.');
   if (record.player !== 'blue' && record.player !== 'red') errors.push('Oyuncu tarafı geçersiz.');

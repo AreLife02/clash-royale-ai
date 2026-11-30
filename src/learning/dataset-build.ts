@@ -36,6 +36,7 @@ function validateSample(
   knownCardKeys: ReadonlySet<string> | undefined
 ): { reason: DatasetExclusionReason; detail?: string } | null {
   if (!sample || typeof sample !== 'object') return { reason: 'missing-card-label' };
+  if (sample.verification === 'machine-proposed' || sample.verification !== 'human-verified-hand-presence') return { reason: 'missing-human-verification' };
   if (typeof sample.cardKey !== 'string' || !sample.cardKey.trim()) return { reason: 'missing-card-label' };
   if (knownCardKeys && !knownCardKeys.has(sample.cardKey)) return { reason: 'unknown-card-key', detail: sample.cardKey };
   if (sample.regionType !== undefined && sample.regionType !== 'hand') return { reason: 'non-hand-sample', detail: sample.regionType };
@@ -173,6 +174,7 @@ export async function buildDatasetRecords(
       id,
       cardKey: sample.cardKey,
       annotation: 'human-verified',
+      verification: 'human-verified-hand-presence',
       sourceId: sample.sourceId!,
       matchId: sample.matchId!.trim(),
       player: sample.player!,

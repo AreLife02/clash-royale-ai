@@ -36,6 +36,14 @@ anlamına gelmez. Kart oynama olayları (`ReplayEvent`) ayrı bir akıştır ve 
 karıştırılmaz. Köken bilgisi olmayan eski örnekler sessizce kabul edilmez; gerekçesiyle
 dışlanır.
 
+PR #13'teki `HandObservation` kayıtları PR #20 içinde `hand-observation-adapter.ts`
+üzerinden `CardVisualSample` kayıtlarına dönüştürülür. Yeni kayıtlar
+`verification: 'human-verified-hand-presence'` değerini, video hash'ini, kare oturumunu,
+yuva indeksini ve kırpma bölgesini birlikte taşır. Eski PR #13 kayıtlarında bu alanlar
+yoksa adapter hiçbirini tahmin etmez; her kaydı eksik alan gerekçesiyle reddeder.
+`machine-proposed` kayıtlar da reddedilir. Aynı video/oturum/kare/zaman/yuva kimliği
+için başka kart etiketi varsa çakışma olarak raporlanır.
+
 ## Dışa aktarma paketi
 
 Tek bir ZIP dosyası:

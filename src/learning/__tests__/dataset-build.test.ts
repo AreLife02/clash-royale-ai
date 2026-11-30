@@ -11,6 +11,7 @@ const PIXEL_CROP = { x: 100, y: 500, width: 160, height: 180, imageWidth: 1280, 
 const sample = (overrides: Partial<CardVisualSample> = {}): CardVisualSample => ({
   id: 'sample-1',
   cardKey: 'knight',
+  verification: 'human-verified-hand-presence',
   feature: [],
   region: { x: 0.4, y: 0.72, width: 0.075, height: 0.2 },
   regionType: 'hand',

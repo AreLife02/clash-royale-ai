@@ -16,6 +16,8 @@ export type CardVisualSample = {
   sourceId?: string;
   matchId?: string;
   player?: 'blue' | 'red';
+  /** Explicit provenance for new training samples; omitted only on legacy samples. */
+  verification?: 'human-verified-hand-presence' | 'machine-proposed';
   id: string;
   cardKey: string;
   feature: number[];

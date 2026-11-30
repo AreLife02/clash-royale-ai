@@ -11,6 +11,7 @@ const VIDEO_HASH = 'b'.repeat(64);
 const sample = (overrides: Partial<CardVisualSample> = {}): CardVisualSample => ({
   id: 'sample-1',
   cardKey: 'knight',
+  verification: 'human-verified-hand-presence',
   feature: [],
   region: { x: 0.4, y: 0.72, width: 0.075, height: 0.2 },
   regionType: 'hand',

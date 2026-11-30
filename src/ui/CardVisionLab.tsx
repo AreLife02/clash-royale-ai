@@ -14,6 +14,7 @@ import {
 import { observeLiveFrame } from '../learning/live-perception';
 import type { LiveGameState } from '../engine/live-state';
 import { applyManualArenaObservations, type ArenaUnitLabel } from '../learning/arena-observations';
+import { createVerifiedHandObservation, handObservationToCardVisualSample } from '../learning/hand-observation-adapter';
 import TrainingDatasetPanel from './TrainingDatasetPanel';
 
 type Frame = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
@@ -215,16 +216,15 @@ export default function CardVisionLab({
       if (!selectedSlot) { setMessage('Kart eli alanı dört ayrı yuvaya bölünemeyecek kadar dar veya ekran dışında. Görüntü alanını düzelt.'); return; }
       const sampleRegion = selectedSlot.region;
       const feature = await extractCardFeature(selectedFrame.dataUrl, sampleRegion);
-      const sample: CardVisualSample = {
-        id: `sample-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        cardKey, feature, region: sampleRegion, regionType: 'hand', slotIndex: labelledSlot, sourceFrame: selectedFrame.fileName,
-        timestampMs: selectedFrame.timestampMs, createdAt: new Date().toISOString(),
-        ...(frameSessionId ? { sessionId: frameSessionId } : {}),
-        ...(videoHash ? { videoHash } : {}),
-        ...(sourceId ? { sourceId } : {}),
-        ...(matchId.trim() ? { matchId: matchId.trim() } : {}),
-        player
-      };
+      const observation = createVerifiedHandObservation({
+        sourceId, matchId: matchId.trim(), timestampMs: selectedFrame.timestampMs, player,
+        cardKey, fileName: selectedFrame.fileName, observedAt: new Date().toISOString(),
+        videoHash: videoHash ?? '', sessionId: frameSessionId ?? '', slotIndex: labelledSlot,
+        crop: sampleRegion, feature
+      });
+      const converted = handObservationToCardVisualSample(observation, feature);
+      if (!converted.sample) throw new Error(`İnsan doğrulamalı el gözlemi dönüştürülemedi: ${converted.reason}`);
+      const sample: CardVisualSample = converted.sample;
       // Read the latest persisted list after async extraction; never append to a stale render snapshot.
       const next = appendCardVisualSample(loadSamples(), sample);
       setSamples(next);

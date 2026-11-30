@@ -13,6 +13,7 @@ function record(overrides: Partial<DatasetImageRecord> = {}): DatasetImageRecord
     id,
     cardKey: 'knight',
     annotation: 'human-verified',
+    verification: 'human-verified-hand-presence',
     sourceId: 'source-a',
     matchId: 'match-1',
     player: 'blue',
