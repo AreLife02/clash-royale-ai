@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { hashVideoFile } from './video-identity';
+import { readSamplesStoreFile } from './sample-store';
 import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, VFR_OUTPUT_SYNC_ARGS, alignFrameTimestamps, describeExtractionFailure, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from './frame-sampling';
 import { FRAME_FILE_NAME, MAX_PACKAGE_BYTES, decodeBase64Payload, looksLikeZip, resolveFramePath } from './frame-paths';
 import { promisify } from 'node:util';
@@ -181,12 +182,7 @@ async function writeDatasetStore(base64: unknown) {
 }
 
 async function readSamplesStore() {
-  try {
-    const json = await readFile(samplesStorePath(), 'utf8');
-    return { json };
-  } catch {
-    return { json: null };
-  }
+  return readSamplesStoreFile(samplesStorePath());
 }
 
 async function writeSamplesStore(json: unknown) {

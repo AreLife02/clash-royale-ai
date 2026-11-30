@@ -40,7 +40,7 @@ export async function loadStoredDataset(readStore: DatasetStoreReader | undefine
 export class DatasetStoreController {
   private state: DatasetStoreState = { records: [], images: new Map(), loaded: false, loading: false, message: '' };
   private loadingPromise?: Promise<StoredDatasetLoadResult>;
-  private importQueue: Promise<void> = Promise.resolve();
+  private operationQueue: Promise<void> = Promise.resolve();
   private listeners = new Set<() => void>();
 
   getSnapshot = (): DatasetStoreState => this.state;
@@ -56,6 +56,13 @@ export class DatasetStoreController {
 
   private notify(): void {
     for (const listener of this.listeners) listener();
+  }
+
+  /** Serializes every dataset mutation, including operations from remounted panels. */
+  enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const next = this.operationQueue.then(operation);
+    this.operationQueue = next.then(() => undefined, () => undefined);
+    return next;
   }
 
   async load(readStore: DatasetStoreReader | undefined): Promise<StoredDatasetLoadResult> {
@@ -87,7 +94,7 @@ export class DatasetStoreController {
     error?: string;
     message?: string;
   }> {
-    const operation = this.importQueue.then(async () => {
+    return this.enqueue(async () => {
       const opened = await readPackage();
       if (opened.cancelled) return { message: 'İçe aktarma iptal edildi.' };
       if (opened.error || !opened.base64) return { error: `Paket açılamadı: ${opened.error ?? 'Boş dosya'}` };
@@ -117,8 +124,6 @@ export class DatasetStoreController {
       this.notify();
       return { message };
     });
-    this.importQueue = operation.then(() => undefined, () => undefined);
-    return operation;
   }
 }
 

@@ -6,7 +6,7 @@ import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
 import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { appendCardVisualSample } from '../learning/sample-storage';
-import { loadSamplesWithLegacyMigration, persistSampleList } from '../learning/sample-persistence';
+import { loadSamplesWithLegacyMigration, persistSampleList, SampleOperationQueue } from '../learning/sample-persistence';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
@@ -24,6 +24,7 @@ type Prediction = { fileName: string; timestampMs: number; matches: ReturnType<t
 const STORAGE_KEY = 'clash-royale-ai.card-vision-samples.v1';
 const REGION_STORAGE_KEY = 'clash-royale-ai.card-vision-regions.v1';
 const REVIEW_STORAGE_KEY = 'clash-royale-ai.card-vision-reviews.v1';
+const sampleOperationQueue = new SampleOperationQueue();
 
 function parseSamples(value: unknown): CardVisualSample[] {
   if (!Array.isArray(value)) return [];
@@ -50,6 +51,13 @@ async function writeSamples(samples: CardVisualSample[]): Promise<{ saved: boole
       return { error: `Aygıt depolama kotası aşıldı; örnek kaydedilmedi: ${String(error)}` };
     }
   });
+}
+async function readLatestSamples(): Promise<CardVisualSample[]> {
+  if (!window.crDataset?.readSamples) return loadSamples();
+  const stored = await window.crDataset.readSamples();
+  if (stored.error) throw new Error(stored.error);
+  if (stored.json === null || stored.json === undefined) return loadSamples();
+  return parseSamples(JSON.parse(stored.json));
 }
 function loadReviewDecisions(): ReviewDecision[] {
   try {
@@ -119,14 +127,14 @@ export default function CardVisionLab({
     let cancelled = false;
     (async () => {
       try {
-        const loaded = await loadSamplesWithLegacyMigration(
+        const loaded = await sampleOperationQueue.enqueue(() => loadSamplesWithLegacyMigration(
           window.crDataset!.readSamples,
           () => {
             const legacy = loadSamples();
             return legacy.length ? JSON.stringify(legacy) : null;
           },
           window.crDataset!.writeSamples
-        );
+        ));
         if (cancelled) return;
         if (loaded.error) { setMessage(loaded.error); return; }
         if (loaded.json !== null) setSamples(parseSamples(JSON.parse(loaded.json)));
@@ -265,11 +273,13 @@ export default function CardVisionLab({
       const converted = handObservationToCardVisualSample(observation, feature);
       if (!converted.sample) throw new Error(`İnsan doğrulamalı el gözlemi dönüştürülemedi: ${converted.reason}`);
       const sample: CardVisualSample = converted.sample;
-      // Read the latest persisted list after async extraction; never append to a stale render snapshot.
-      const next = appendCardVisualSample(samples, sample);
-      const saved = await writeSamples(next);
-      if (!saved.saved) { setMessage(saved.error ?? 'Örnek kaydedilemedi; ekranda gösterilmedi.'); return; }
-      setSamples(next);
+      const result = await sampleOperationQueue.enqueue(async () => {
+        const next = appendCardVisualSample(await readLatestSamples(), sample);
+        const saved = await writeSamples(next);
+        return { next, saved };
+      });
+      if (!result.saved.saved) { setMessage(result.saved.error ?? 'Örnek kaydedilemedi; ekranda gösterilmedi.'); return; }
+      setSamples(result.next);
       setMessage(`${cards.find(card => card.key === cardKey)?.name ?? cardKey} · ${labelledSlot + 1}. yuva için etiketli görüntü örneği kaydedildi.`);
     } catch (error) {
       setMessage(`Örnek kaydedilemedi: ${String(error)}`);
@@ -338,14 +348,17 @@ export default function CardVisionLab({
     }
   }
   async function deleteSample(id: string) {
-    const next = samples.filter(sample => sample.id !== id);
-    const saved = await writeSamples(next);
-    if (!saved.saved) { setMessage(saved.error ?? 'Örnek silinemedi.'); return; }
-    setSamples(next);
+    const result = await sampleOperationQueue.enqueue(async () => {
+      const next = (await readLatestSamples()).filter(sample => sample.id !== id);
+      const saved = await writeSamples(next);
+      return { next, saved };
+    });
+    if (!result.saved.saved) { setMessage(result.saved.error ?? 'Örnek silinemedi.'); return; }
+    setSamples(result.next);
     setMessage('Etiketli örnek silindi.');
   }
   async function clearSamples() {
-    const saved = await writeSamples([]);
+    const saved = await sampleOperationQueue.enqueue(() => writeSamples([]));
     if (!saved.saved) { setMessage(saved.error ?? 'Örnekler silinemedi.'); return; }
     setSamples([]);
     setPredictions([]);

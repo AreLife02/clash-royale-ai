@@ -93,31 +93,34 @@ export default function TrainingDatasetPanel({
     setBusy(true);
     setMessage('İnsan etiketli yuvalar gerçek karelerden kırpılıyor...');
     try {
-      const built = await buildDatasetRecords(samples, {
-        readFrame: (sessionId, fileName) => window.crReplay!.getFrame(sessionId, fileName),
-        hashFrame: (sessionId, fileName) => window.crDataset!.hashFrame(sessionId, fileName),
-        encodeCrop: encodeJpegCrop
-      }, { knownCardKeys });
-      const merged = mergeDatasetRecords(records, built.records);
-      if (merged.errors.length) {
-        setMessage(`Veri seti birleştirilmedi: ${merged.errors.join(' ')}`);
-        return;
-      }
-      const nextImages = new Map(images);
-      for (const record of merged.records) {
-        const bytes = images.get(record.id) ?? built.images.get(record.id);
-        if (bytes) nextImages.set(record.id, bytes);
-      }
-      const persistError = await persistDatasetBeforeReplace(
-        merged.records,
-        nextImages,
-        persistDataset,
-        (nextRecords, nextImages) => datasetStore.replace(nextRecords, nextImages)
-      );
-      if (!persistError) setExcluded(built.excluded);
-      setMessage(persistError
-        ? `Yeni görüntü kayıtları oluşturuldu ancak kaydedilemedi; mevcut veri seti korundu. Cihaza kaydedilemedi: ${persistError}`
-        : `${built.records.length} yeni görüntü kaydı oluşturuldu, ${merged.skipped} tekrar atlandı, ${built.excluded.length} örnek hariç tutuldu.`);
+      await datasetStore.enqueue(async () => {
+        const current = datasetStore.getSnapshot();
+        const built = await buildDatasetRecords(samples, {
+          readFrame: (sessionId, fileName) => window.crReplay!.getFrame(sessionId, fileName),
+          hashFrame: (sessionId, fileName) => window.crDataset!.hashFrame(sessionId, fileName),
+          encodeCrop: encodeJpegCrop
+        }, { knownCardKeys });
+        const merged = mergeDatasetRecords(current.records, built.records);
+        if (merged.errors.length) {
+          setMessage(`Veri seti birleştirilmedi: ${merged.errors.join(' ')}`);
+          return;
+        }
+        const nextImages = new Map(current.images);
+        for (const record of merged.records) {
+          const bytes = current.images.get(record.id) ?? built.images.get(record.id);
+          if (bytes) nextImages.set(record.id, bytes);
+        }
+        const persistError = await persistDatasetBeforeReplace(
+          merged.records,
+          nextImages,
+          persistDataset,
+          (nextRecords, nextImages) => datasetStore.replace(nextRecords, nextImages)
+        );
+        if (!persistError) setExcluded(built.excluded);
+        setMessage(persistError
+          ? `Yeni görüntü kayıtları oluşturuldu ancak kaydedilemedi; mevcut veri seti korundu. Cihaza kaydedilemedi: ${persistError}`
+          : `${built.records.length} yeni görüntü kaydı oluşturuldu, ${merged.skipped} tekrar atlandı, ${built.excluded.length} örnek hariç tutuldu.`);
+      });
     } catch (error) {
       setMessage(`Veri seti oluşturulamadı: ${String(error)}`);
     } finally {

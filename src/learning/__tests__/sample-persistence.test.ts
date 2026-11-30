@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSamplesWithLegacyMigration, persistSampleList } from '../sample-persistence';
+import { loadSamplesWithLegacyMigration, persistSampleList, SampleOperationQueue } from '../sample-persistence';
 
 describe('sample persistence', () => {
   it('does not report a sample as saved when the durable writer rejects it', async () => {
@@ -41,5 +41,22 @@ describe('sample persistence', () => {
     expect(result.migrated).toBe(false);
     expect(result.json).toBeNull();
     expect(result.error).toContain('QuotaExceededError');
+  });
+
+  it('serializes concurrent sample mutations in submission order', async () => {
+    const queue = new SampleOperationQueue();
+    const order: string[] = [];
+    let release!: () => void;
+    const first = queue.enqueue(async () => {
+      order.push('first-start');
+      await new Promise<void>(resolve => { release = resolve; });
+      order.push('first-end');
+    });
+    const second = queue.enqueue(async () => { order.push('second'); });
+    await Promise.resolve();
+    expect(order).toEqual(['first-start']);
+    release();
+    await Promise.all([first, second]);
+    expect(order).toEqual(['first-start', 'first-end', 'second']);
   });
 });

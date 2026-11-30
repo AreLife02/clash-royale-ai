@@ -4,6 +4,16 @@ export type SampleWriter = (serialized: string) => Promise<{ saved?: boolean; er
 export type SampleReader = () => Promise<{ json?: string | null; error?: string }>;
 export type SampleLoadResult = { json: string | null; migrated: boolean; error?: string };
 
+export class SampleOperationQueue {
+  private queue: Promise<void> = Promise.resolve();
+
+  enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(operation);
+    this.queue = next.then(() => undefined, () => undefined);
+    return next;
+  }
+}
+
 /** A sample becomes visible only after its durable write succeeds. */
 export async function persistSampleList(
   samples: CardVisualSample[],

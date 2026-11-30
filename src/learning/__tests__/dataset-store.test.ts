@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bytesToBase64 } from '../base64';
-import { buildDatasetPackage } from '../dataset-package';
+import { base64ToBytes, bytesToBase64 } from '../base64';
+import { buildDatasetPackage, mergeDatasetRecords, parseDatasetPackage } from '../dataset-package';
 import { buildDatasetRecords } from '../dataset-build';
 import { DatasetStoreController } from '../dataset-store';
 import type { CardVisualSample } from '../vision';
@@ -69,5 +69,31 @@ describe('shared dataset store', () => {
     const finalSnapshot = store.getSnapshot();
     expect(finalSnapshot.records).toHaveLength(2);
     expect(finalSnapshot.records.map(record => record.timestampMs).sort()).toEqual([1000, 2000]);
+  });
+
+  it('keeps the ZIP import when the first video build is queued at the same time', async () => {
+    const firstPackage = await packageFor('sample-1', 1000);
+    const importedPackage = await packageFor('sample-2', 2000);
+    const builtFromFirstVideo = await packageFor('sample-3', 3000);
+    const store = new DatasetStoreController();
+    await store.load(async () => ({ base64: firstPackage }));
+
+    let release!: (value: { base64: string }) => void;
+    const importing = store.importPackage(
+      () => new Promise<{ base64: string }>(resolve => { release = resolve; }),
+      async () => null
+    );
+    const building = store.enqueue(async () => {
+      const parsed = await parseDatasetPackage(base64ToBytes(builtFromFirstVideo)!);
+      const current = store.getSnapshot();
+      const merged = mergeDatasetRecords(current.records, parsed.records);
+      store.replace(merged.records, new Map([...current.images, ...parsed.images]));
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    release({ base64: importedPackage });
+    await Promise.all([importing, building]);
+
+    expect(store.getSnapshot().records.map(record => record.timestampMs).sort()).toEqual([1000, 2000, 3000]);
   });
 });
