@@ -25,6 +25,8 @@ function collisionId(existing: CardVisualSample[], incoming: CardVisualSample): 
  * Appends without silently losing a previous observation. If an old producer
  * reused the same id with a different crop, the incoming sample receives a
  * deterministic collision id and both crops remain available for review/export.
+ * The historical limit argument is retained for API compatibility, but it is a
+ * warning threshold only: reaching it must never delete older evidence.
  */
 export function appendCardVisualSample(
   existing: CardVisualSample[],
@@ -35,5 +37,5 @@ export function appendCardVisualSample(
   if (existing.some(sample => sameSampleIdentity(sample, incoming))) return existing;
   const idCollision = existing.some(sample => sample.id === incoming.id);
   const next = idCollision ? { ...incoming, id: collisionId(existing, incoming) } : incoming;
-  return [...existing, next].slice(-limit);
+  return [...existing, next];
 }

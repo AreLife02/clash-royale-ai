@@ -21,6 +21,32 @@ export function datasetActionsEnabled(storeLoaded: boolean, busy: boolean): bool
   return storeLoaded && !busy;
 }
 
+export type StoredDatasetLoadResult = {
+  records: DatasetImageRecord[];
+  images: Map<string, Uint8Array>;
+  message?: string;
+  error?: string;
+};
+
+/** Performs the real asynchronous store read and package validation. */
+export async function loadStoredDataset(
+  readStore: (() => Promise<{ base64?: string | null; error?: string }>) | undefined
+): Promise<StoredDatasetLoadResult> {
+  if (!readStore) return { records: [], images: new Map() };
+  const stored = await readStore();
+  if (stored.error) return { records: [], images: new Map(), error: stored.error };
+  if (!stored.base64) return { records: [], images: new Map() };
+  const bytes = base64ToBytes(stored.base64);
+  if (!bytes) return { records: [], images: new Map(), error: 'Kayıtlı veri seti okunamadı; dosya bozuk olabilir.' };
+  const parsed = await parseDatasetPackage(bytes);
+  if (parsed.errors.length) return { records: [], images: new Map(), error: `Kayıtlı veri seti doğrulanamadı: ${parsed.errors.join(' ')}` };
+  return {
+    records: parsed.records,
+    images: parsed.images,
+    message: `${parsed.records.length} doğrulanmış görüntü kaydı bu cihazdan yüklendi.`
+  };
+}
+
 async function persistDataset(records: DatasetImageRecord[], images: Map<string, Uint8Array>): Promise<string | null> {
   if (!window.crDataset) return 'Veri seti yalnızca masaüstü uygulamasında saklanabilir.';
   if (!records.length) return null;
@@ -52,16 +78,12 @@ export default function TrainingDatasetPanel({
     let cancelled = false;
     (async () => {
       try {
-        const stored = await window.crDataset?.readStore();
-        if (!stored?.base64) return;
-        const bytes = base64ToBytes(stored.base64);
-        if (!bytes) { if (!cancelled) setMessage('Kayıtlı veri seti okunamadı; dosya bozuk olabilir.'); return; }
-        const parsed = await parseDatasetPackage(bytes);
+        const loaded = await loadStoredDataset(window.crDataset?.readStore);
         if (cancelled) return;
-        if (parsed.errors.length) { setMessage(`Kayıtlı veri seti doğrulanamadı: ${parsed.errors.join(' ')}`); return; }
-        setRecords(parsed.records);
-        setImages(parsed.images);
-        setMessage(`${parsed.records.length} doğrulanmış görüntü kaydı bu cihazdan yüklendi.`);
+        if (loaded.error) { setMessage(loaded.error); return; }
+        setRecords(loaded.records);
+        setImages(loaded.images);
+        if (loaded.message) setMessage(loaded.message);
       } catch (error) {
         if (!cancelled) setMessage(`Kayıtlı veri seti yüklenemedi: ${String(error)}`);
       } finally {
