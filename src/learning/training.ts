@@ -149,8 +149,10 @@ export function evaluateCardPredictions(
   examples: ReplayTrainingExample[],
   predictions: CardPrediction[]
 ): CardEvaluationReport {
+  const exampleIds = new Set(examples.map(example => example.id));
   const predictionById = new Map<string, string | null>();
   for (const prediction of predictions) {
+    if (!exampleIds.has(prediction.exampleId)) throw new Error(`Test kümesinde bulunmayan tahmin kimliği: ${prediction.exampleId}`);
     if (predictionById.has(prediction.exampleId)) throw new Error(`Yinelenen tahmin kimliği: ${prediction.exampleId}`);
     predictionById.set(prediction.exampleId, prediction.predictedCardKey);
   }
