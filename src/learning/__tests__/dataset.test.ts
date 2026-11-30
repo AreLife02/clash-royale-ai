@@ -75,11 +75,11 @@ describe('human-verified replay training dataset', () => {
   it('round-trips a versioned dataset and rejects malformed or unverified imports', () => {
     const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
     const raw = exportReplayTrainingDataset(built);
-    expect(importReplayTrainingDataset(raw, replaySources)).toMatchObject({ dataset: built, errors: [] });
+    expect(importReplayTrainingDataset(raw, replaySources, [event], [decision])).toMatchObject({ dataset: built, errors: [] });
     const tampered = JSON.parse(raw);
     tampered.examples[0].annotation = 'machine-proposed';
-    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources).errors).not.toHaveLength(0);
-    expect(importReplayTrainingDataset('{bad json', replaySources).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources, [event], [decision]).errors).not.toHaveLength(0);
+    expect(importReplayTrainingDataset('{bad json', replaySources, [event], [decision]).dataset).toBeNull();
   });
 
   it('merges dataset backups idempotently and rejects conflicting identities atomically', () => {
@@ -113,7 +113,7 @@ describe('human-verified replay training dataset', () => {
     const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
     const tampered = JSON.parse(exportReplayTrainingDataset(built));
     tampered.examples[0].cardKey = 'not-a-card';
-    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources, [event], [decision]).dataset).toBeNull();
   });
 
   it('reports repeated plays that map to one example identity instead of dropping them silently', () => {
@@ -134,7 +134,7 @@ describe('human-verified replay training dataset', () => {
     example.matchId = padded;
     example.id = `training-${encodeURIComponent(JSON.stringify([example.sourceId, example.videoHash, padded, example.player, example.timestampMs, example.cardKey]))}`;
     tampered.matches[0].matchId = padded;
-    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources, [event], [decision]).dataset).toBeNull();
   });
 
   it('rejects two examples that claim the same source event', () => {
@@ -144,7 +144,7 @@ describe('human-verified replay training dataset', () => {
     expect(built.examples).toHaveLength(2);
     const tampered = JSON.parse(exportReplayTrainingDataset(built));
     tampered.examples[1].eventId = tampered.examples[0].eventId;
-    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources, [event], [decision]).dataset).toBeNull();
   });
 
   it('does not report a conflict when an imported example only has a different key order', () => {
@@ -237,13 +237,13 @@ describe('human-verified replay training dataset', () => {
     const nestedMatch = { ...built, matches: [{ ...built.matches[0], checksumOverride: 'fake' }] };
 
     for (const tampered of [topLevel, nestedExample, nestedSource, nestedMatch]) {
-      expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources).dataset).toBeNull();
+      expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources, [event], [decision]).dataset).toBeNull();
     }
   });
 
   it('rejects oversized JSON before parsing it', () => {
     const oversized = ' '.repeat(10 * 1024 * 1024 + 1);
-    const report = importReplayTrainingDataset(oversized, replaySources);
+    const report = importReplayTrainingDataset(oversized, replaySources, [event], [decision]);
     expect(report.dataset).toBeNull();
     expect(report.errors).toContain('JSON dosyası izin verilen boyut sınırını aşıyor.');
   });
@@ -251,7 +251,7 @@ describe('human-verified replay training dataset', () => {
   it('rejects datasets exceeding the record-count safety limits', () => {
     const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
     const oversized = { ...built, sources: Array.from({ length: 1_001 }, () => built.sources[0]) };
-    expect(importReplayTrainingDataset(JSON.stringify(oversized), replaySources).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(oversized), replaySources, [event], [decision]).dataset).toBeNull();
   });
 
 
@@ -259,27 +259,46 @@ describe('human-verified replay training dataset', () => {
     const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
     const orphanMatch = { ...built, matches: [...built.matches, { ...built.matches[0], id: 'orphan-match', matchId: 'orphan' }] };
     const orphanSource = { ...built, sources: [...built.sources, { ...built.sources[0], sourceId: replaySources[1].id, sourceVideoId: replaySources[1].videoId, title: replaySources[1].title, url: replaySources[1].url }] };
-    expect(importReplayTrainingDataset(JSON.stringify(orphanMatch), replaySources).dataset).toBeNull();
-    expect(importReplayTrainingDataset(JSON.stringify(orphanSource), replaySources).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(orphanMatch), replaySources, [event], [decision]).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(orphanSource), replaySources, [event], [decision]).dataset).toBeNull();
   });
 
   it('rejects unsafe integer timestamps and oversized external event identifiers', () => {
     const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
     const unsafeTimestamp = JSON.parse(exportReplayTrainingDataset(built));
     unsafeTimestamp.examples[0].timestampMs = Number.MAX_SAFE_INTEGER + 1;
-    expect(importReplayTrainingDataset(JSON.stringify(unsafeTimestamp), replaySources).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(unsafeTimestamp), replaySources, [event], [decision]).dataset).toBeNull();
 
     const longEventId = JSON.parse(exportReplayTrainingDataset(built));
     longEventId.examples[0].eventId = 'x'.repeat(257);
-    expect(importReplayTrainingDataset(JSON.stringify(longEventId), replaySources).dataset).toBeNull();
+    expect(importReplayTrainingDataset(JSON.stringify(longEventId), replaySources, [event], [decision]).dataset).toBeNull();
   });
 
   it('returns a validation error rather than throwing for malformed Unicode in identity fields', () => {
     const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
     const malformed = JSON.parse(exportReplayTrainingDataset(built));
     malformed.examples[0].matchId = '\\ud800';
-    expect(() => importReplayTrainingDataset(JSON.stringify(malformed), replaySources)).not.toThrow();
-    expect(importReplayTrainingDataset(JSON.stringify(malformed), replaySources).dataset).toBeNull();
+    expect(() => importReplayTrainingDataset(JSON.stringify(malformed), replaySources, [event], [decision])).not.toThrow();
+    expect(importReplayTrainingDataset(JSON.stringify(malformed), replaySources, [event], [decision]).dataset).toBeNull();
+  });
+
+
+  it('does not trust a forged human-verified flag without a matching local event and review record', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const forged = JSON.parse(exportReplayTrainingDataset(built));
+    forged.examples[0].eventId = 'invented-event';
+    const identity = [forged.examples[0].sourceId, forged.examples[0].videoHash, forged.examples[0].matchId, forged.examples[0].player, forged.examples[0].timestampMs, forged.examples[0].cardKey];
+    forged.examples[0].id = `training-${encodeURIComponent(JSON.stringify(identity))}`;
+    const report = importReplayTrainingDataset(JSON.stringify(forged), replaySources, [event], [decision]);
+    expect(report.dataset).toBeNull();
+    expect(report.errors).toContain('İçe aktarılan veri seti yerel insan onaylı olay ve inceleme geçmişiyle doğrulanamadı.');
+  });
+
+  it('rejects imported training examples when no trusted review ledger is supplied', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const report = importReplayTrainingDataset(exportReplayTrainingDataset(built), replaySources, [], []);
+    expect(report.dataset).toBeNull();
+    expect(report.errors).toContain('İçe aktarılan veri seti yerel insan onaylı olay ve inceleme geçmişiyle doğrulanamadı.');
   });
 
 });
