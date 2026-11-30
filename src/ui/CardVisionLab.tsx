@@ -4,11 +4,11 @@ import { replaySources } from '../learning/sources';
 import { createReviewFrameKey, createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
 import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
-import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
+import { findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { appendCardVisualSample } from '../learning/sample-storage';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
-  DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
+  assessCardMatches, DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
   type CardVisualSample, type CropRegion, type VisionRegionType
 } from '../learning/vision';
 
@@ -228,7 +228,13 @@ export default function CardVisionLab({
   }
   function reviewKey(prediction: Prediction): string { return createReviewFrameKey({ videoId: videoSessionKey, sourceId, matchId, player, timestampMs: prediction.timestampMs, fileName: prediction.fileName }); }
   function suggestedCardKey(prediction: Prediction): string | undefined {
-    return bestSlotMatch(prediction.slotMatches ?? [], prediction.matches)?.cardKey;
+    const bestByCard = new Map<string, ReturnType<typeof rankCardMatches>[number]>();
+    for (const match of [...(prediction.slotMatches ?? []).flatMap(slot => slot.matches), ...prediction.matches]) {
+      const previous = bestByCard.get(match.cardKey);
+      if (!previous || match.similarity > previous.similarity) bestByCard.set(match.cardKey, match);
+    }
+    const assessment = assessCardMatches([...bestByCard.values()]);
+    return assessment.status === 'candidate' ? assessment.candidate?.cardKey : undefined;
   }
   function rejectAsNotCard(prediction: Prediction) {
     saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, videoId: videoSessionKey, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? suggestedCardKey(prediction), updatedAt: new Date().toISOString() });
