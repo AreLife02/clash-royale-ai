@@ -26,6 +26,7 @@ Distances are visual RGB distances, not probabilities. `DEFAULT_CLASSIFIER_THRES
 - Cards that never appear in another group are counted as `unseenCardSamples`; they can never be matched correctly and a confident answer on them counts as a mistake.
 - The report states `confidentAccuracy`, `coverage`, `bestGuessAccuracy`, confident confusions and warnings (few groups, cards seen in one group only, invalid samples).
 - `sweepClassifierThresholds` + `selectClassifierThresholds` choose the highest-coverage thresholds that still meet a confident-accuracy target (default 95%) with enough confident answers (default 20). If nothing qualifies, the result is `null` and every prediction must stay a review cue.
+- Threshold selection and its sweep report are calibration evidence, not an independent final benchmark: choosing thresholds and reporting accuracy on the same videos can overfit the calibration set. Keep separate untouched videos for the final performance report; do not describe calibration accuracy as production accuracy.
 
 ## Limits
 - This still sits on the 8x8 RGB baseline; it is not a trained model and does not make the matcher more accurate, only honest about when it should not answer.
