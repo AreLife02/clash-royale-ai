@@ -15,7 +15,7 @@ export function resolveFrameIntervalSeconds(value: unknown): FrameIntervalSecond
 /** Parses the original input PTS timestamps emitted by FFmpeg's showinfo filter. */
 export function parseSelectedFrameTimestamps(stderr: string): number[] {
   const timestamps: number[] = [];
-  const pattern = /pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g;
+  const pattern = /pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(?=\s|$)/g;
   for (const match of stderr.matchAll(pattern)) {
     const seconds = Number(match[1]);
     if (Number.isFinite(seconds) && seconds >= 0) timestamps.push(Math.round(seconds * 1000));
