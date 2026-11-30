@@ -54,3 +54,16 @@ First evaluate strategy recommendations offline against held-out matches and doc
 Run the full pipeline on multiple independent recordings: source ingestion, frame extraction, human review, dataset export, model inference, match-state reconstruction, strategy evaluation and (only if separately implemented and approved) execution. Record failures and abstentions as well as successes.
 
 **Current truth:** the repository has local replay-frame extraction, manual review and an experimental RGB matcher. It does not yet contain a portable labelled image archive, a model trained on real-match images, validated held-out accuracy, or a fully working autonomous game-playing system.
+
+
+## Implemented foundations in the current development branch
+
+- `src/learning/image-dataset.ts` joins a frame asset to a human-verified card-play event only when source, match, player and timestamp match exactly. It exports a versioned manifest and records excluded frames with reasons. It does not copy image bytes or create labels from machine proposals.
+- `splitDatasetByVideo` creates an explicit train/test partition from video IDs and rejects unknown or empty partitions. A video cannot leak across partitions.
+- `src/learning/card-recognition.ts` provides an explicit 8x8 RGB prototype baseline with a distance threshold and an `uncertain` abstention. Distance is not a probability and this is not a trained neural model.
+- `src/learning/match-state.ts` reconstructs only human-verified observations up to a timestamp and explicitly reports missing hand, live elixir and tower-HP information.
+- `src/engine/strategy-evaluation.ts` measures top-1/top-3 agreement with reviewed human choices. Agreement is not win rate or proof of strategy quality.
+
+## Remaining external requirements
+
+Actual image-model training still requires a real local image archive, sufficient independently sourced labels per card, a training runtime and held-out evaluation. Live game control is not implemented; the project remains an analysis coach. Do not describe the current baseline as automatic card recognition or autonomous gameplay.
