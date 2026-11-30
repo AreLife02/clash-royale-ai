@@ -17,7 +17,7 @@ describe('replay frame sampling', () => {
   });
 
   it('uses original selected-frame PTS values rather than nominal output intervals', () => {
-    const stderr = '[Parsed_showinfo_1] n: 0 pts: 74 pts_time:2.466667\\n[Parsed_showinfo_1] n: 1 pts: 224 pts_time:7.466667';
+    const stderr = '[Parsed_showinfo_1] n: 0 pts: 74 pts_time:2.466667\n[Parsed_showinfo_1] n: 1 pts: 224 pts_time:7.466667';
     expect(parseSelectedFrameTimestamps(stderr)).toEqual([2467, 7467]);
     expect(parseSelectedFrameTimestamps('pts_time:1.11111e-05 pts_time:1.25e+1')).toEqual([0, 12500]);
   });
