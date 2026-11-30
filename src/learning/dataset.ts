@@ -315,13 +315,30 @@ export type TrainingDatasetImportReport = { dataset: ReplayTrainingDataset | nul
 export function importReplayTrainingDataset(
   raw: string,
   knownSources: ReplaySource[],
+  knownEvents: ReplayEvent[],
+  reviewDecisions: ReviewDecision[],
   knownCardKeys: ReadonlySet<string> = DEFAULT_KNOWN_CARD_KEYS
 ): TrainingDatasetImportReport {
   if (typeof raw !== 'string' || raw.length > MAX_IMPORT_CHARACTERS) return { dataset: null, errors: ['JSON dosyası izin verilen boyut sınırını aşıyor.'] };
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return { dataset: null, errors: ['JSON okunamadı.'] }; }
   const errors = validateReplayTrainingDataset(parsed, knownSources, knownCardKeys);
-  return { dataset: errors.length ? null : parsed as ReplayTrainingDataset, errors };
+  if (errors.length) return { dataset: null, errors };
+
+  // The JSON annotation flag is not proof of human review. Rebuild from the local event
+  // ledger and append-only review history, then require every imported record to match.
+  const imported = parsed as ReplayTrainingDataset;
+  const trusted = buildReplayTrainingDataset(knownSources, knownEvents, reviewDecisions, imported.exportedAt, knownCardKeys).dataset;
+  const trustedSources = new Map(trusted.sources.map(item => [item.sourceId, item]));
+  const trustedMatches = new Map(trusted.matches.map(item => [item.id, item]));
+  const trustedExamples = new Map(trusted.examples.map(item => [item.id, item]));
+  const provenanceMatches = imported.sources.length === trusted.sources.length &&
+    imported.matches.length === trusted.matches.length && imported.examples.length === trusted.examples.length &&
+    imported.sources.every(item => { const expected = trustedSources.get(item.sourceId); return Boolean(expected && sameSource(item, expected)); }) &&
+    imported.matches.every(item => { const expected = trustedMatches.get(item.id); return Boolean(expected && sameMatch(item, expected)); }) &&
+    imported.examples.every(item => { const expected = trustedExamples.get(item.id); return Boolean(expected && sameExample(item, expected)); });
+  if (!provenanceMatches) return { dataset: null, errors: ['İçe aktarılan veri seti yerel insan onaylı olay ve inceleme geçmişiyle doğrulanamadı.'] };
+  return { dataset: imported, errors: [] };
 }
 
 export function exportReplayTrainingDataset(dataset: ReplayTrainingDataset): string {
