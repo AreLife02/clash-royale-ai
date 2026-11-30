@@ -1,6 +1,8 @@
 import type { CardVisualSample } from './vision';
 
 export type SampleWriter = (serialized: string) => Promise<{ saved?: boolean; error?: string }>;
+export type SampleReader = () => Promise<{ json?: string | null; error?: string }>;
+export type SampleLoadResult = { json: string | null; migrated: boolean; error?: string };
 
 /** A sample becomes visible only after its durable write succeeds. */
 export async function persistSampleList(
@@ -13,5 +15,27 @@ export async function persistSampleList(
     return { saved: true };
   } catch (error) {
     return { saved: false, error: `Örnekler kalıcı depolamaya yazılamadı: ${String(error)}` };
+  }
+}
+
+/** Loads Electron storage and migrates legacy localStorage only when needed. */
+export async function loadSamplesWithLegacyMigration(
+  readStored: SampleReader,
+  readLegacy: () => string | null,
+  write: SampleWriter
+): Promise<SampleLoadResult> {
+  try {
+    const stored = await readStored();
+    if (stored.error) return { json: null, migrated: false, error: stored.error };
+    if (stored.json !== null && stored.json !== undefined) return { json: stored.json, migrated: false };
+    const legacy = readLegacy();
+    if (!legacy) return { json: null, migrated: false };
+    const result = await write(legacy);
+    if (result.error || result.saved === false) {
+      return { json: null, migrated: false, error: result.error ?? 'Eski örnekler taşınamadı.' };
+    }
+    return { json: legacy, migrated: true };
+  } catch (error) {
+    return { json: null, migrated: false, error: `Örnekler yüklenemedi: ${String(error)}` };
   }
 }

@@ -6,7 +6,7 @@ import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
 import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { appendCardVisualSample } from '../learning/sample-storage';
-import { persistSampleList } from '../learning/sample-persistence';
+import { loadSamplesWithLegacyMigration, persistSampleList } from '../learning/sample-persistence';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
   DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
@@ -119,18 +119,17 @@ export default function CardVisionLab({
     let cancelled = false;
     (async () => {
       try {
-        const stored = await window.crDataset!.readSamples();
+        const loaded = await loadSamplesWithLegacyMigration(
+          window.crDataset!.readSamples,
+          () => {
+            const legacy = loadSamples();
+            return legacy.length ? JSON.stringify(legacy) : null;
+          },
+          window.crDataset!.writeSamples
+        );
         if (cancelled) return;
-        if (stored.error) { setMessage(stored.error); return; }
-        if (stored.json !== null && stored.json !== undefined) {
-          setSamples(parseSamples(JSON.parse(stored.json)));
-        } else {
-          const legacy = loadSamples();
-          if (legacy.length) {
-            const migrated = await writeSamples(legacy);
-            if (!migrated.saved) { setMessage(migrated.error ?? 'Eski örnekler taşınamadı.'); return; }
-          }
-        }
+        if (loaded.error) { setMessage(loaded.error); return; }
+        if (loaded.json !== null) setSamples(parseSamples(JSON.parse(loaded.json)));
       } catch (error) {
         if (!cancelled) setMessage(`Örnekler yüklenemedi: ${String(error)}`);
       } finally {

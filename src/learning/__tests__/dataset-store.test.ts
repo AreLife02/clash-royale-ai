@@ -4,6 +4,7 @@ import { buildDatasetPackage } from '../dataset-package';
 import { buildDatasetRecords } from '../dataset-build';
 import { DatasetStoreController } from '../dataset-store';
 import type { CardVisualSample } from '../vision';
+import { persistDatasetBeforeReplace } from '../../ui/TrainingDatasetPanel';
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]);
 const sample = (id: string, timestampMs: number): CardVisualSample => ({
@@ -23,6 +24,32 @@ async function packageFor(id: string, timestampMs: number): Promise<string> {
 }
 
 describe('shared dataset store', () => {
+  it('keeps the previous shared state when persisting a built dataset fails', async () => {
+    const store = new DatasetStoreController();
+    const existing = { id: 'existing', timestampMs: 1000 } as never;
+    const incoming = { id: 'incoming', timestampMs: 2000 } as never;
+    store.replace([existing], new Map());
+    const error = await persistDatasetBeforeReplace(
+      [existing, incoming], new Map(), async () => 'disk full',
+      (records, images) => store.replace(records, images)
+    );
+    expect(error).toBe('disk full');
+    expect(store.getSnapshot().records).toEqual([existing]);
+  });
+
+  it('replaces the shared state only after persistence succeeds', async () => {
+    const store = new DatasetStoreController();
+    const existing = { id: 'existing', timestampMs: 1000 } as never;
+    const incoming = { id: 'incoming', timestampMs: 2000 } as never;
+    store.replace([existing], new Map());
+    const error = await persistDatasetBeforeReplace(
+      [existing, incoming], new Map(), async () => null,
+      (records, images) => store.replace(records, images)
+    );
+    expect(error).toBeNull();
+    expect(store.getSnapshot().records).toEqual([existing, incoming]);
+  });
+
   it('keeps an import result when the panel is remounted while import is pending', async () => {
     const firstPackage = await packageFor('sample-1', 1000);
     const secondPackage = await packageFor('sample-2', 2000);

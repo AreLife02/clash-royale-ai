@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { persistSampleList } from '../sample-persistence';
+import { loadSamplesWithLegacyMigration, persistSampleList } from '../sample-persistence';
 
 describe('sample persistence', () => {
   it('does not report a sample as saved when the durable writer rejects it', async () => {
@@ -16,5 +16,30 @@ describe('sample persistence', () => {
     });
     expect(result.saved).toBe(true);
     expect(persisted).toBe('[]');
+  });
+
+  it('migrates legacy localStorage JSON when Electron storage is empty', async () => {
+    let electronStore: string | null = null;
+    const legacy = '[{"id":"legacy-sample"}]';
+    const result = await loadSamplesWithLegacyMigration(
+      async () => ({ json: null }),
+      () => legacy,
+      async json => { electronStore = json; return { saved: true }; }
+    );
+    expect(result.migrated).toBe(true);
+    expect(result.json).toBe(legacy);
+    expect(electronStore).toBe(legacy);
+  });
+
+  it('keeps the old sample state when Electron persistence fails during migration', async () => {
+    const legacy = '[{"id":"legacy-sample"}]';
+    const result = await loadSamplesWithLegacyMigration(
+      async () => ({ json: null }),
+      () => legacy,
+      async () => ({ error: 'QuotaExceededError' })
+    );
+    expect(result.migrated).toBe(false);
+    expect(result.json).toBeNull();
+    expect(result.error).toContain('QuotaExceededError');
   });
 });

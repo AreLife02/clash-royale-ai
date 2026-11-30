@@ -33,6 +33,19 @@ async function persistDataset(records: DatasetImageRecord[], images: Map<string,
   return result.error ?? null;
 }
 
+/** Commits the in-memory dataset only after the complete package is durable. */
+export async function persistDatasetBeforeReplace(
+  records: DatasetImageRecord[],
+  images: Map<string, Uint8Array>,
+  persist: (records: DatasetImageRecord[], images: Map<string, Uint8Array>) => Promise<string | null>,
+  replace: (records: DatasetImageRecord[], images: Map<string, Uint8Array>) => void
+): Promise<string | null> {
+  const persistError = await persist(records, images);
+  if (persistError) return persistError;
+  replace(records, images);
+  return null;
+}
+
 /**
  * Real image dataset workflow: builds JPEG examples only from human-labelled hand
  * slots that carry full video/frame provenance, reports data quality, and exports
@@ -95,13 +108,16 @@ export default function TrainingDatasetPanel({
         const bytes = images.get(record.id) ?? built.images.get(record.id);
         if (bytes) nextImages.set(record.id, bytes);
       }
-      datasetStore.replace(merged.records, nextImages);
-      setExcluded(built.excluded);
-      const persistError = await persistDataset(merged.records, nextImages);
-      setMessage([
-        `${built.records.length} yeni görüntü kaydı oluşturuldu, ${merged.skipped} tekrar atlandı, ${built.excluded.length} örnek hariç tutuldu.`,
-        persistError ? `Cihaza kaydedilemedi: ${persistError}` : ''
-      ].filter(Boolean).join(' '));
+      const persistError = await persistDatasetBeforeReplace(
+        merged.records,
+        nextImages,
+        persistDataset,
+        (nextRecords, nextImages) => datasetStore.replace(nextRecords, nextImages)
+      );
+      if (!persistError) setExcluded(built.excluded);
+      setMessage(persistError
+        ? `Yeni görüntü kayıtları oluşturuldu ancak kaydedilemedi; mevcut veri seti korundu. Cihaza kaydedilemedi: ${persistError}`
+        : `${built.records.length} yeni görüntü kaydı oluşturuldu, ${merged.skipped} tekrar atlandı, ${built.excluded.length} örnek hariç tutuldu.`);
     } catch (error) {
       setMessage(`Veri seti oluşturulamadı: ${String(error)}`);
     } finally {
