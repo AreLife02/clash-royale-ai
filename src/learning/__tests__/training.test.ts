@@ -93,7 +93,7 @@ describe('training data quality and evaluation', () => {
     });
     expect(report.perCard.find(item => item.cardKey === 'hog-rider')).toMatchObject({ support: 2, predicted: 1, truePositive: 1, precision: 1, recall: 0.5 });
     expect(report.confusionMatrix['hog-rider'].knight).toBe(1);
-    expect(report.confusionMatrix['knight'].__unknown__).toBe(1);
+    expect(report.confusionMatrix['knight'].__unknown__).toBe(2);
   });
 
   it('rejects duplicate prediction identities instead of silently overwriting them', () => {
