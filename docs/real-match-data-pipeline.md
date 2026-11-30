@@ -22,7 +22,7 @@ This project is built in seven dependent stages. The stages are deliberately sep
 
 ## 3. Measure dataset readiness and train/test separation
 
-`src/learning/data-readiness.ts` reports human-verified card-play coverage by card, match and distinct source video. It intentionally reports metadata coverage only; it does not claim that a frame-image archive exists.
+`src/learning/data-readiness.ts` reports human-verified card-play coverage by card, match and distinct source video. It intentionally reports metadata coverage only; it does not claim that a frame-image archive already exists.
 
 For an honest video-held-out evaluation, each card class must have human labels in at least two independent source videos. All frames from a video must stay in the same split. Adjacent frames from one match must never leak across training and test data.
 
@@ -53,13 +53,14 @@ First evaluate strategy recommendations offline against held-out matches and doc
 
 Run the full pipeline on multiple independent recordings: source ingestion, frame extraction, human review, dataset export, model inference, match-state reconstruction, strategy evaluation and (only if separately implemented and approved) execution. Record failures and abstentions as well as successes.
 
-**Current truth:** the repository has local replay-frame extraction, manual review and an experimental RGB matcher. It does not yet contain a portable labelled image archive, a model trained on real-match images, validated held-out accuracy, or a fully working autonomous game-playing system.
+**Current truth:** the repository has local replay-frame extraction, manual review, a portable image-dataset export workflow and an experimental RGB matcher. An export only contains examples that the user has actually reviewed for the currently loaded local video; no real-match dataset is included by default. The project still has no model trained on real-match images, validated held-out accuracy, or fully working autonomous game-playing system.
 
 
 ## Implemented foundations in the current development branch
 
-- `src/learning/image-dataset.ts` joins a frame asset to a human-verified card-play event only when source, match, player and timestamp match exactly. It exports a versioned manifest and records excluded frames with reasons. It does not copy image bytes or create labels from machine proposals.
-- `splitDatasetByVideo` creates an explicit train/test partition from video IDs and rejects unknown or empty partitions. A video cannot leak across partitions.
+- `src/learning/image-dataset.ts` joins a frame asset to exactly one human-verified card-play event only when source, match, player and timestamp match exactly. Ambiguous multi-label frames, rejected/unreviewed frames and invalid provenance are excluded.
+- Replay Lab can export the current local video's reviewed image files into a portable folder containing `images/` and `dataset.json`. The manifest records the canonical source video ID, local file SHA-256, timestamp, match, player, card key, event ID, per-card counts and exclusion reasons. Only the latest review decision is eligible; a later rejection prevents an older approval from being exported.
+- `splitDatasetByVideo` creates an explicit train/test partition by canonical source video ID (not by local file hash), so aliases or alternate local copies of the same source video cannot leak across partitions.
 - `src/learning/card-recognition.ts` provides an explicit 8x8 RGB prototype baseline with a distance threshold and an `uncertain` abstention. Distance is not a probability and this is not a trained neural model.
 - `src/learning/match-state.ts` reconstructs only human-verified observations up to a timestamp and explicitly reports missing hand, live elixir and tower-HP information.
 - `src/engine/strategy-evaluation.ts` measures top-1/top-3 agreement with reviewed human choices. Agreement is not win rate or proof of strategy quality.
