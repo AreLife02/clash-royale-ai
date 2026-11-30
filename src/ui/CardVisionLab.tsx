@@ -231,7 +231,7 @@ export default function CardVisionLab({
     return bestSlotMatch(prediction.slotMatches ?? [], prediction.matches)?.cardKey;
   }
   function rejectAsNotCard(prediction: Prediction) {
-    saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? suggestedCardKey(prediction), updatedAt: new Date().toISOString() });
+    saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, videoId: videoSessionKey, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? suggestedCardKey(prediction), updatedAt: new Date().toISOString() });
     setMessage(`${timestampLabel(prediction.timestampMs)} karesi kart olayı olarak reddedildi; replay ve eğitim verisine eklenmedi.`);
   }
   function confirmCard(prediction: Prediction) {
@@ -251,7 +251,7 @@ export default function CardVisionLab({
         return;
       }
       onVerifiedEvent(event);
-      saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'verified', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, cardKey: event.cardKey, suggestedCardKey: suggestedCardKey(prediction), eventId: event.id, elixirBefore: event.elixirBefore, updatedAt: new Date().toISOString() });
+      saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'verified', sourceId, matchId: matchId.trim(), player, videoId: videoSessionKey, fileName: prediction.fileName, cardKey: event.cardKey, suggestedCardKey: suggestedCardKey(prediction), eventId: event.id, elixirBefore: event.elixirBefore, updatedAt: new Date().toISOString() });
       setMessage(`${timestampLabel(prediction.timestampMs)} zamanındaki ${cards.find(card => card.key === event.cardKey)?.name ?? event.cardKey} olayı insan tarafından doğrulandı ve replay kayıtlarına eklendi.`);
     } catch (error) {
       setMessage(String(error));
