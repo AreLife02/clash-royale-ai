@@ -22,35 +22,47 @@ export type CardImageDataset = {
   excluded: { frameId: string; reason: string }[];
 };
 
-/** Joins an image asset to an exact human-verified card-play event. No fuzzy timestamp matching. */
+const frameIdentity = (frame: Pick<ReviewedFrameAsset, 'sourceId' | 'matchId' | 'player' | 'timestampMs'>): string =>
+  JSON.stringify([frame.sourceId, frame.matchId, frame.player, frame.timestampMs]);
+
+/** Joins an image asset to an exact human-reviewed card-play event. No fuzzy timestamp matching. */
 export function buildCardImageDataset(
   sources: ReplaySource[],
   events: ReplayEvent[],
   frames: ReviewedFrameAsset[]
 ): CardImageDataset {
   const sourceById = new Map(sources.map(source => [source.id, source]));
-  const eventByFrame = new Map<string, ReplayEvent>();
+  const eventsByFrame = new Map<string, ReplayEvent[]>();
   for (const event of events) {
     if (event.type !== 'card-play' || event.annotation !== 'human-verified' || !event.cardKey) continue;
-    eventByFrame.set(JSON.stringify([event.sourceId, event.matchId, event.player, event.timestampMs]), event);
+    const key = frameIdentity(event);
+    const matches = eventsByFrame.get(key) ?? [];
+    matches.push(event);
+    eventsByFrame.set(key, matches);
   }
 
   const examples: CardImageExample[] = [];
   const excluded: CardImageDataset['excluded'] = [];
   const seen = new Set<string>();
+  const seenIdentities = new Set<string>();
   for (const frame of frames) {
     const source = sourceById.get(frame.sourceId);
-    const key = JSON.stringify([frame.sourceId, frame.matchId, frame.player, frame.timestampMs]);
-    const event = eventByFrame.get(key);
+    const key = frameIdentity(frame);
+    const matchingEvents = eventsByFrame.get(key) ?? [];
+    const cardKeys = new Set(matchingEvents.map(event => event.cardKey?.trim()).filter(Boolean));
+    const event = matchingEvents[0];
     let reason = '';
     if (!source) reason = 'unknown-source';
     else if (!frame.imagePath.trim()) reason = 'missing-image-path';
     else if (!Number.isSafeInteger(frame.timestampMs) || frame.timestampMs < 0) reason = 'invalid-timestamp';
+    else if (cardKeys.size > 1) reason = 'conflicting-human-card-labels';
     else if (!event) reason = 'no-exact-human-verified-card-label';
     else if (!event.cardKey?.trim()) reason = 'missing-card-key';
     else if (seen.has(frame.id)) reason = 'duplicate-frame-id';
+    else if (seenIdentities.has(key)) reason = 'duplicate-frame-identity';
     if (reason) { excluded.push({ frameId: frame.id, reason }); continue; }
     seen.add(frame.id);
+    seenIdentities.add(key);
     examples.push({
       ...frame,
       videoId: source!.videoId,

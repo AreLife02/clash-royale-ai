@@ -43,4 +43,27 @@ describe('reviewed image dataset', () => {
     expect(split.train.map(x => x.videoId)).toEqual(['aaaaaaaaaaa']);
     expect(split.test.map(x => x.videoId)).toEqual(['bbbbbbbbbbb']);
   });
+
+  it('excludes a frame when human labels conflict for the same exact context', () => {
+    const dataset = buildCardImageDataset(
+      [source('a', 'aaaaaaaaaaa')],
+      [event('a', 1000), { ...event('a', 1000), id: 'a-conflict', cardKey: 'archers' }],
+      [{ id: 'frame', sourceId: 'a', matchId: 'm1', player: 'blue', timestampMs: 1000, imagePath: 'frame.png' }]
+    );
+    expect(dataset.examples).toEqual([]);
+    expect(dataset.excluded).toEqual([{ frameId: 'frame', reason: 'conflicting-human-card-labels' }]);
+  });
+
+  it('keeps only one example when duplicate frame assets share the same identity', () => {
+    const dataset = buildCardImageDataset(
+      [source('a', 'aaaaaaaaaaa')],
+      [event('a', 1000)],
+      [
+        { id: 'first', sourceId: 'a', matchId: 'm1', player: 'blue', timestampMs: 1000, imagePath: 'first.png' },
+        { id: 'second', sourceId: 'a', matchId: 'm1', player: 'blue', timestampMs: 1000, imagePath: 'second.png' }
+      ]
+    );
+    expect(dataset.examples.map(example => example.id)).toEqual(['first']);
+    expect(dataset.excluded).toEqual([{ frameId: 'second', reason: 'duplicate-frame-identity' }]);
+  });
 });
