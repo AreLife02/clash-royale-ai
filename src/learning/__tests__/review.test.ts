@@ -44,4 +44,27 @@ describe('human-reviewed card events', () => {
   const raw = JSON.stringify({ schemaVersion: 1, recordCount: 1, decisions: [reordered] });
   expect(importReviewHistory(raw, [local])).toMatchObject({ added: 0, skipped: 1, errors: [] });
  });
+
+ it('rejects oversized review-history JSON before parsing', () => {
+  const local: ReviewDecision = { id: 'local', frameKey: 'frame-a', timestampMs: 0, decision: 'not-card', updatedAt: '2026-01-01T00:00:00.000Z' };
+  const report = importReviewHistory(' '.repeat(5 * 1024 * 1024 + 1), [local]);
+  expect(report.decisions).toEqual([local]);
+  expect(report.errors).toContain('İnceleme geçmişi dosyası izin verilen boyut sınırını aşıyor.');
+ });
+ it('rejects unknown review-history envelope and decision fields atomically', () => {
+  const local: ReviewDecision = { id: 'local', frameKey: 'frame-a', timestampMs: 0, decision: 'not-card', updatedAt: '2026-01-01T00:00:00.000Z' };
+  const decision = { id: 'remote', frameKey: 'frame-b', timestampMs: 1, decision: 'verified', updatedAt: '2026-01-02T00:00:00.000Z', hiddenApproval: true };
+  const badDecision = importReviewHistory(JSON.stringify({ schemaVersion: 1, recordCount: 1, decisions: [decision] }), [local]);
+  const badEnvelope = importReviewHistory(JSON.stringify({ schemaVersion: 1, recordCount: 1, decisions: [{ ...decision, hiddenApproval: undefined }], injected: true }), [local]);
+  expect(badDecision.errors).toContain('Geçersiz inceleme kaydı: 1');
+  expect(badEnvelope.errors).toContain('Desteklenmeyen geçmiş sürümü veya karar listesi eksik.');
+  expect(badDecision.decisions).toEqual([local]);
+  expect(badEnvelope.decisions).toEqual([local]);
+ });
+ it('rejects review histories exceeding the record-count limit', () => {
+  const local: ReviewDecision = { id: 'local', frameKey: 'frame-a', timestampMs: 0, decision: 'not-card', updatedAt: '2026-01-01T00:00:00.000Z' };
+  const raw = JSON.stringify({ schemaVersion: 1, recordCount: 100_001, decisions: Array(100_001).fill({ id: 'r', frameKey: 'f', timestampMs: 0, decision: 'not-card', updatedAt: '2026-01-01T00:00:00.000Z' }) });
+  expect(importReviewHistory(raw, [local]).errors).toContain('İnceleme geçmişi kayıt sınırını aşıyor.');
+ });
+
 });
