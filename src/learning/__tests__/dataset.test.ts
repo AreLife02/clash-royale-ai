@@ -40,6 +40,18 @@ describe('human-verified replay training dataset', () => {
     expect(report.warnings).toHaveLength(1);
   });
 
+  it('excludes an event when a later human decision rejects the same frame', () => {
+    const laterRejection: ReviewDecision = {
+      id: 'review-rejected-later', frameKey: decision.frameKey, timestampMs: 12_500,
+      decision: 'not-card', sourceId: source.id, matchId: 'match-1', player: 'blue',
+      videoId: 'a'.repeat(64), fileName: 'frame-000003.jpg',
+      updatedAt: '2026-11-30T00:01:00.000Z'
+    };
+    const report = buildReplayTrainingDataset(replaySources, [event], [decision, laterRejection], '2026-11-30T00:00:00.000Z');
+    expect(report.dataset.examples).toEqual([]);
+    expect(report.skipped).toBe(1);
+  });
+
   it('deduplicates repeated verified events and produces stable example identities', () => {
     const first = buildReplayTrainingDataset(replaySources, [event, event], [decision], '2026-11-30T00:00:00.000Z');
     const second = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z');
