@@ -64,9 +64,9 @@ export function describeExtractionFailure(error: unknown): ExtractionFailure {
     return { kind: 'output-too-large', message: 'FFmpeg beklenenden fazla çıktı üretti; kare çıkarımı durduruldu.' };
   }
   const stderrLines = typeof info.stderr === 'string'
-    ? info.stderr.split(/\\r?\\n/).map(line => line.trim()).filter(Boolean)
+    ? info.stderr.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
     : [];
   const detail = stderrLines.slice(-2).join(' ') ||
-    (typeof info.message === 'string' ? info.message.split(/\\r?\\n/)[0] : 'bilinmeyen hata');
+    (typeof info.message === 'string' ? info.message.split(/\r?\n/)[0] : 'bilinmeyen hata');
   return { kind: 'failed', message: `Video işlenemedi: ${detail.slice(0, 240)}` };
 }
