@@ -60,8 +60,9 @@ export function evaluateCardClassifier(
   const thresholdErrors = validateClassifierThresholds(thresholds);
   if (thresholdErrors.length) throw new Error(thresholdErrors.join(' '));
 
-  const usable = samples.filter(item =>
-    typeof item.groupId === 'string' && item.groupId.trim() && item.sample && hasValidFeature(item.sample));
+  const usable = samples
+    .filter(item => typeof item.groupId === 'string' && item.groupId.trim() && item.sample && hasValidFeature(item.sample))
+    .map(item => ({ ...item, groupId: item.groupId.trim() }));
   const invalidSamples = samples.length - usable.length;
   const groups = [...new Set(usable.map(item => item.groupId))].sort();
   const warnings: string[] = [];
@@ -191,6 +192,12 @@ export function selectClassifierThresholds(
 ): ThresholdSweepEntry | null {
   const minAccuracy = options.minConfidentAccuracy ?? 0.95;
   const minSamples = options.minConfidentSamples ?? 20;
+  if (!Number.isFinite(minAccuracy) || minAccuracy < 0 || minAccuracy > 1) {
+    throw new Error('minConfidentAccuracy 0 ile 1 arasında olmalı.');
+  }
+  if (!Number.isInteger(minSamples) || minSamples < 1) {
+    throw new Error('minConfidentSamples pozitif bir tam sayı olmalı.');
+  }
   let best: ThresholdSweepEntry | null = null;
   for (const entry of sweep) {
     if (entry.confidentAccuracy === null || entry.confidentAccuracy < minAccuracy || entry.confident < minSamples) continue;
