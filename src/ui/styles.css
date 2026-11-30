@@ -173,3 +173,11 @@ footer { margin-top: 20px; color: #65748b; font-size: 10px; text-align: center; 
 .slot-review li span { color: #c5d8ff; font-weight: 700; }
 .slot-review li small { margin-top: 3px; color: #9eb0c8; line-height: 1.5; }
 .slot-review .slot-footnote { color: #d9bd7a; }
+.training-dataset { margin-top: 14px; padding: 12px; border: 1px solid #2f6b52; border-radius: 9px; background: #10201a; color: #bfe3d0; font-size: 10px; }
+.training-dataset .section-title p { margin: 4px 0 0; color: #9fc7b1; line-height: 1.5; }
+.dataset-quality { margin-top: 10px; display: grid; gap: 6px; }
+.dataset-quality strong, .dataset-exclusions strong { color: #d9f5e5; font-size: 12px; }
+.dataset-quality ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; color: #a9d8bd; }
+.dataset-warning { margin: 0; color: #e8d59a; line-height: 1.5; }
+.dataset-blocker { margin: 0; color: #f0a3a3; line-height: 1.5; }
+.dataset-exclusions { margin-top: 10px; color: #d7c89e; line-height: 1.5; }

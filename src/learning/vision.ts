@@ -10,6 +10,12 @@ export type CardVisualSample = {
   regionType?: VisionRegionType;
   /** Slot provenance for new hand samples; omitted on legacy whole-hand and non-hand samples. */
   slotIndex?: 0 | 1 | 2 | 3;
+  /** Real training provenance; absent on legacy samples that only stored a file name. */
+  sessionId?: string;
+  videoHash?: string;
+  sourceId?: string;
+  matchId?: string;
+  player?: 'blue' | 'red';
   id: string;
   cardKey: string;
   feature: number[];

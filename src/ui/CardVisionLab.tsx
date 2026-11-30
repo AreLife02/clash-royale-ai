@@ -14,6 +14,7 @@ import {
 import { observeLiveFrame } from '../learning/live-perception';
 import type { LiveGameState } from '../engine/live-state';
 import { applyManualArenaObservations, type ArenaUnitLabel } from '../learning/arena-observations';
+import TrainingDatasetPanel from './TrainingDatasetPanel';
 
 type Frame = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
 type SlotPrediction = { slotIndex: HandSlotIndex; matches: ReturnType<typeof rankCardMatches> };
@@ -47,7 +48,7 @@ function timestampLabel(timestampMs: number): string {
 }
 
 export default function CardVisionLab({
-  frames, selectedFrame, existingEvents, onVerifiedEvent, analysisScopeKey, videoSessionKey
+  frames, selectedFrame, existingEvents, onVerifiedEvent, analysisScopeKey, videoSessionKey, frameSessionId, videoHash
 }: {
   frames: Frame[];
   selectedFrame: Frame | null;
@@ -55,6 +56,8 @@ export default function CardVisionLab({
   onVerifiedEvent: (event: ReplayEvent) => void;
   analysisScopeKey: string;
   videoSessionKey: string;
+  frameSessionId?: string;
+  videoHash?: string;
 }) {
   const [samples, setSamples] = useState<CardVisualSample[]>(loadSamples);
   const [cardKey, setCardKey] = useState(cards.find(card => !card.special)?.key ?? 'knight');
@@ -113,6 +116,7 @@ export default function CardVisionLab({
     setMessage('Kart eli görüntü alanı değişti; eski analiz sonuçları temizlendi.');
   }, [regions.hand]);
   const availableCards = useMemo(() => cards.filter(card => !card.special), []);
+  const knownCardKeys = useMemo(() => new Set(cards.map(card => card.key)), []);
 
   function updateRegion(field: keyof CropRegion, value: string) {
     const numeric = Number(value);
@@ -214,7 +218,12 @@ export default function CardVisionLab({
       const sample: CardVisualSample = {
         id: `sample-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         cardKey, feature, region: sampleRegion, regionType: 'hand', slotIndex: labelledSlot, sourceFrame: selectedFrame.fileName,
-        timestampMs: selectedFrame.timestampMs, createdAt: new Date().toISOString()
+        timestampMs: selectedFrame.timestampMs, createdAt: new Date().toISOString(),
+        ...(frameSessionId ? { sessionId: frameSessionId } : {}),
+        ...(videoHash ? { videoHash } : {}),
+        ...(sourceId ? { sourceId } : {}),
+        ...(matchId.trim() ? { matchId: matchId.trim() } : {}),
+        player
       };
       // Read the latest persisted list after async extraction; never append to a stale render snapshot.
       const next = appendCardVisualSample(loadSamples(), sample);
@@ -403,6 +412,7 @@ export default function CardVisionLab({
         {decisions.length > 0 ? <ol>{decisions.slice(-8).reverse().map((item, index) => <li key={item.id ?? `${item.frameKey}-${index}`}><span>{item.decision === 'verified' ? 'Onaylandı' : 'Kart değil'} · {item.fileName ?? item.frameKey} · {timestampLabel(item.timestampMs)} · {item.cardKey ?? item.suggestedCardKey ?? 'Kart belirtilmedi'}</span><small>{new Date(item.updatedAt).toLocaleString()}</small></li>)}</ol> : <p>Henüz insan inceleme kararı kaydedilmedi.</p>}
         <p>Geçmiş kayıtları silinmez veya üzerine yazılmaz. JSON tam kayıtları, CSV ise tablo analizini dışa aktarır.</p>
       </div>
+      <TrainingDatasetPanel samples={samples} knownCardKeys={knownCardKeys} />
       {predictions.length > 0 && (
         <div className="slot-review">
           <strong>Dört kart yuvası · Bağımsız takip</strong>

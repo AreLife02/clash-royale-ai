@@ -20,5 +20,27 @@ declare global {
         error?: string;
       }>;
     };
+    crDataset?: {
+      hashFrame: (sessionId: string, fileName: string) => Promise<{
+        sha256?: string;
+        bytes?: number;
+        error?: string;
+      }>;
+      savePackage: (suggestedName: string, base64: string) => Promise<{
+        cancelled?: boolean;
+        saved?: boolean;
+        path?: string;
+        bytes?: number;
+        error?: string;
+      }>;
+      openPackage: () => Promise<{
+        cancelled?: boolean;
+        fileName?: string;
+        base64?: string;
+        error?: string;
+      }>;
+      readStore: () => Promise<{ base64?: string | null; error?: string }>;
+      writeStore: (base64: string) => Promise<{ saved?: boolean; error?: string }>;
+    };
   }
 }

@@ -1,14 +1,14 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { hashVideoFile } from './video-identity';
 import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, VFR_OUTPUT_SYNC_ARGS, alignFrameTimestamps, describeExtractionFailure, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from './frame-sampling';
+import { FRAME_FILE_NAME, MAX_PACKAGE_BYTES, decodeBase64Payload, looksLikeZip, resolveFramePath } from './frame-paths';
 import { promisify } from 'node:util';
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const execFileAsync = promisify(execFile);
-const SESSION_ID = /^\d+$/;
-const FRAME_NAME = /^frame-\d{6}\.jpg$/;
 
 /** Failed or unverifiable extractions must not leave partial frame sets behind. */
 async function discardOutput(directory: string): Promise<void> {
@@ -53,7 +53,7 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
       maxBuffer: 16 * 1024 * 1024
     });
     const files = await readdir(outputDirectory);
-    const frameFiles = files.filter(file => FRAME_NAME.test(file)).sort();
+    const frameFiles = files.filter(file => FRAME_FILE_NAME.test(file)).sort();
     const frameCount = frameFiles.length;
     if (!frameCount) {
       await discardOutput(outputDirectory);
@@ -83,17 +83,96 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
 }
 
 async function readExtractedFrame(sessionId: string, fileName: string) {
-  if (!SESSION_ID.test(sessionId) || !FRAME_NAME.test(fileName)) {
-    return { error: 'Geçersiz kare isteği.' };
-  }
-  const root = path.resolve(app.getPath('userData'), 'replay-frames');
-  const filePath = path.resolve(root, sessionId, fileName);
-  if (!filePath.startsWith(root + path.sep)) return { error: 'Kare yolu geçersiz.' };
+  const filePath = resolveFramePath(path.join(app.getPath('userData'), 'replay-frames'), sessionId, fileName);
+  if (!filePath) return { error: 'Geçersiz kare isteği.' };
   try {
     const bytes = await readFile(filePath);
     return { dataUrl: `data:image/jpeg;base64,${bytes.toString('base64')}` };
   } catch {
     return { error: 'Kare dosyası okunamadı.' };
+  }
+}
+
+function replayFramesRoot(): string {
+  return path.join(app.getPath('userData'), 'replay-frames');
+}
+
+function datasetStorePath(): string {
+  return path.join(app.getPath('userData'), 'training-dataset', 'current.zip');
+}
+
+/** Hashes the real frame file in the main process; the renderer never sees a file path. */
+async function hashExtractedFrame(sessionId: unknown, fileName: unknown) {
+  const filePath = resolveFramePath(replayFramesRoot(), sessionId, fileName);
+  if (!filePath) return { error: 'Geçersiz kare isteği.' };
+  try {
+    const bytes = await readFile(filePath);
+    return { sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
+  } catch {
+    return { error: 'Kare dosyası okunamadı.' };
+  }
+}
+
+async function saveDatasetPackage(suggestedName: unknown, base64: unknown) {
+  const payload = decodeBase64Payload(base64);
+  if (!payload) return { error: 'Veri seti paketi geçersiz veya boyut sınırını aşıyor.' };
+  if (!looksLikeZip(payload)) return { error: 'Dosya bir ZIP paketi değil.' };
+  const fallback = `clash-royale-dataset-${Date.now()}.zip`;
+  const name = typeof suggestedName === 'string' && /^[A-Za-z0-9._-]{1,80}\.zip$/.test(suggestedName) ? suggestedName : fallback;
+  const selection = await dialog.showSaveDialog({
+    title: 'Eğitim veri setini kaydet',
+    defaultPath: path.join(app.getPath('downloads'), name),
+    filters: [{ name: 'ZIP paketi', extensions: ['zip'] }]
+  });
+  if (selection.canceled || !selection.filePath) return { cancelled: true };
+  try {
+    await writeFile(selection.filePath, payload);
+    return { saved: true, path: selection.filePath, bytes: payload.length };
+  } catch {
+    return { error: 'Veri seti paketi yazılamadı.' };
+  }
+}
+
+async function openDatasetPackage() {
+  const selection = await dialog.showOpenDialog({
+    title: 'Eğitim veri seti paketi seç',
+    properties: ['openFile'],
+    filters: [{ name: 'ZIP paketi', extensions: ['zip'] }]
+  });
+  if (selection.canceled || !selection.filePaths[0]) return { cancelled: true };
+  try {
+    const bytes = await readFile(selection.filePaths[0]);
+    if (bytes.length > MAX_PACKAGE_BYTES) return { error: 'Paket dosyası boyut sınırını aşıyor.' };
+    return { fileName: path.basename(selection.filePaths[0]), base64: bytes.toString('base64') };
+  } catch {
+    return { error: 'Paket dosyası okunamadı.' };
+  }
+}
+
+async function readDatasetStore() {
+  try {
+    const bytes = await readFile(datasetStorePath());
+    if (bytes.length > MAX_PACKAGE_BYTES) return { error: 'Kayıtlı veri seti boyut sınırını aşıyor.' };
+    return { base64: bytes.toString('base64') };
+  } catch {
+    return { base64: null };
+  }
+}
+
+async function writeDatasetStore(base64: unknown) {
+  const payload = decodeBase64Payload(base64);
+  if (!payload) return { error: 'Veri seti paketi geçersiz veya boyut sınırını aşıyor.' };
+  if (!looksLikeZip(payload)) return { error: 'Dosya bir ZIP paketi değil.' };
+  const target = datasetStorePath();
+  const temporary = `${target}.tmp`;
+  try {
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(temporary, payload);
+    await rename(temporary, target);
+    return { saved: true };
+  } catch {
+    try { await rm(temporary, { force: true }); } catch { /* best-effort cleanup */ }
+    return { error: 'Veri seti kaydedilemedi.' };
   }
 }
 
@@ -138,6 +217,11 @@ function createWindow() {
 app.whenReady().then(() => {
   ipcMain.handle('replay:select-and-extract', (_event, intervalSeconds: unknown) => selectAndExtractFrames(intervalSeconds));
   ipcMain.handle('replay:read-frame', (_event, sessionId: string, fileName: string) => readExtractedFrame(sessionId, fileName));
+  ipcMain.handle('dataset:hash-frame', (_event, sessionId: unknown, fileName: unknown) => hashExtractedFrame(sessionId, fileName));
+  ipcMain.handle('dataset:save-package', (_event, suggestedName: unknown, base64: unknown) => saveDatasetPackage(suggestedName, base64));
+  ipcMain.handle('dataset:open-package', () => openDatasetPackage());
+  ipcMain.handle('dataset:read-store', () => readDatasetStore());
+  ipcMain.handle('dataset:write-store', (_event, base64: unknown) => writeDatasetStore(base64));
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
