@@ -1,14 +1,19 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { execFile } from 'node:child_process';
 import { hashVideoFile } from './video-identity';
-import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, VFR_OUTPUT_SYNC_ARGS, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from './frame-sampling';
+import { DEFAULT_FRAME_INTERVAL_SECONDS, MAX_EXTRACTED_FRAMES, VFR_OUTPUT_SYNC_ARGS, alignFrameTimestamps, describeExtractionFailure, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from './frame-sampling';
 import { promisify } from 'node:util';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const execFileAsync = promisify(execFile);
 const SESSION_ID = /^\d+$/;
 const FRAME_NAME = /^frame-\d{6}\.jpg$/;
+
+/** Failed or unverifiable extractions must not leave partial frame sets behind. */
+async function discardOutput(directory: string): Promise<void> {
+  try { await rm(directory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+}
 
 async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME_INTERVAL_SECONDS) {
   const intervalSeconds = resolveFrameIntervalSeconds(requestedInterval);
@@ -25,7 +30,7 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
   await mkdir(outputDirectory, { recursive: true });
   const outputPattern = path.join(outputDirectory, 'frame-%06d.jpg');
   const args = [
-    '-hide_banner', '-loglevel', 'info', '-i', selection.filePaths[0],
+    '-hide_banner', '-nostats', '-loglevel', 'info', '-i', selection.filePaths[0],
     '-vf', `select='isnan(prev_selected_t)+gte(t-prev_selected_t\\,${intervalSeconds})',showinfo`,
     ...VFR_OUTPUT_SYNC_ARGS,
     '-frames:v', String(MAX_EXTRACTED_FRAMES), '-q:v', '4', outputPattern
@@ -50,10 +55,15 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
     const files = await readdir(outputDirectory);
     const frameFiles = files.filter(file => FRAME_NAME.test(file)).sort();
     const frameCount = frameFiles.length;
-    if (!frameCount) return { cancelled: false, error: 'Videodan kare çıkarılamadı.' };
-    const timestamps = parseSelectedFrameTimestamps(extraction.stderr);
-    if (timestamps.length !== frameCount) {
-      return { cancelled: false, error: `Kare zamanları doğrulanamadı (dosya: ${frameCount}, zaman damgası: ${timestamps.length}). Video yeniden işlenmeli.` };
+    if (!frameCount) {
+      await discardOutput(outputDirectory);
+      return { cancelled: false, error: 'Videodan kare çıkarılamadı.' };
+    }
+    const parsedTimestamps = parseSelectedFrameTimestamps(extraction.stderr);
+    const timestamps = alignFrameTimestamps(frameCount, parsedTimestamps);
+    if (!timestamps) {
+      await discardOutput(outputDirectory);
+      return { cancelled: false, error: `Kare zamanları doğrulanamadı (dosya: ${frameCount}, zaman damgası: ${parsedTimestamps.length}). Video yeniden işlenmeli.` };
     }
     const frames = frameFiles.map((fileName, index) => ({ fileName, timestampMs: timestamps[index] }));
     const manifestPath = path.join(outputDirectory, 'manifest.json');
@@ -67,11 +77,8 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8');
     return { cancelled: false, sessionId, videoId, frameCount, intervalSeconds, frameLimitReached: frameCount >= MAX_EXTRACTED_FRAMES, frames, outputDirectory, manifestPath };
   } catch (error) {
-    const message = String(error);
-    if (message.includes('ENOENT') || message.toLowerCase().includes('not found')) {
-      return { cancelled: false, error: 'FFmpeg bulunamadı. Kare çıkarımı için FFmpeg kurup PATH içine eklemelisin.' };
-    }
-    return { cancelled: false, error: `Video işlenemedi: ${message.slice(0, 240)}` };
+    await discardOutput(outputDirectory);
+    return { cancelled: false, error: describeExtractionFailure(error).message };
   }
 }
 

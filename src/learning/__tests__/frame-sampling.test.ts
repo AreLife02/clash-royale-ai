@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FRAME_INTERVAL_SECONDS, FRAME_INTERVAL_OPTIONS, MAX_EXTRACTED_FRAMES, VFR_OUTPUT_SYNC_ARGS, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from '../../../electron/frame-sampling';
+import { DEFAULT_FRAME_INTERVAL_SECONDS, FRAME_INTERVAL_OPTIONS, MAX_EXTRACTED_FRAMES, VFR_OUTPUT_SYNC_ARGS, alignFrameTimestamps, describeExtractionFailure, extractionTimeoutMs, parseSelectedFrameTimestamps, resolveFrameIntervalSeconds } from '../../../electron/frame-sampling';
 
 describe('replay frame sampling', () => {
   it('offers supported intervals and defaults to a balanced five seconds', () => {
@@ -39,5 +39,41 @@ describe('replay frame sampling', () => {
 
   it('keeps a bounded extraction size', () => {
     expect(MAX_EXTRACTED_FRAMES).toBe(900);
+  });
+
+  it('pairs frames with timestamps only when counts agree', () => {
+    expect(alignFrameTimestamps(3, [0, 5000, 10000])).toEqual([0, 5000, 10000]);
+    expect(alignFrameTimestamps(3, [0, 5000])).toBeNull();
+    expect(alignFrameTimestamps(2, [0, 5000, 10000])).toBeNull();
+    expect(alignFrameTimestamps(0, [])).toBeNull();
+  });
+
+  it('tolerates one extra logged frame only when the frame cap was reached', () => {
+    const times = Array.from({ length: 4 }, (_, index) => index * 5000);
+    expect(alignFrameTimestamps(3, times, 3)).toEqual([0, 5000, 10000]);
+    expect(alignFrameTimestamps(3, times, 900)).toBeNull();
+  });
+
+  it('rejects timestamps that go backwards', () => {
+    expect(alignFrameTimestamps(3, [0, 10000, 5000])).toBeNull();
+  });
+
+  it('reports a missing FFmpeg only for ENOENT, not for any message containing "not found"', () => {
+    expect(describeExtractionFailure({ code: 'ENOENT' }).kind).toBe('ffmpeg-missing');
+    const streamError = describeExtractionFailure({ code: 1, stderr: 'Stream map 0:v:1 matches no streams.\nOutput file #0 not found', message: 'Command failed' });
+    expect(streamError.kind).toBe('failed');
+    expect(streamError.message).toContain('not found');
+  });
+
+  it('describes timeouts and oversized output specifically', () => {
+    expect(describeExtractionFailure({ killed: true, signal: 'SIGTERM' }).kind).toBe('timeout');
+    expect(describeExtractionFailure({ code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }).kind).toBe('output-too-large');
+  });
+
+  it('uses the stderr tail and never the full command line', () => {
+    const failure = describeExtractionFailure({ stderr: 'line one\nline two\nInvalid data found when processing input', message: 'Command failed: ffmpeg -i C:\\secret\\video.mp4' });
+    expect(failure.message).toContain('Invalid data found');
+    expect(failure.message).not.toContain('secret');
+    expect(describeExtractionFailure(undefined).kind).toBe('failed');
   });
 });
