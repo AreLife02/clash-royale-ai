@@ -17,13 +17,36 @@ describe('replay frame sampling', () => {
   });
 
   it('uses original selected-frame PTS values rather than nominal output intervals', () => {
-    const stderr = '[Parsed_showinfo_1] n: 0 pts: 74 pts_time:2.466667\n[Parsed_showinfo_1] n: 1 pts: 224 pts_time:7.466667';
+    const stderr = [
+      '[Parsed_showinfo_1 @ 000001aabbcc] n:   0 pts: 74 pts_time:2.466667',
+      '[Parsed_showinfo_1 @ 000001aabbcc] n:   1 pts: 224 pts_time:7.466667'
+    ].join('\\n');
     expect(parseSelectedFrameTimestamps(stderr)).toEqual([2467, 7467]);
-    expect(parseSelectedFrameTimestamps('pts_time:1.11111e-05 pts_time:1.25e+1')).toEqual([0, 12500]);
+    expect(parseSelectedFrameTimestamps([
+      '[Parsed_showinfo_1 @ 000001aabbcc] n: 0 pts: 0 pts_time:1.11111e-05',
+      '[Parsed_showinfo_1 @ 000001aabbcc] n: 1 pts: 1 pts_time:1.25e+1'
+    ].join('\\n')).toEqual([0, 12500]);
   });
 
-  it('ignores invalid and negative timestamps in FFmpeg output', () => {
-    expect(parseSelectedFrameTimestamps('pts_time:N/A pts_time:-1 pts_time:3.25')).toEqual([3250]);
+  it('ignores metadata pts_time values and parses only actual showinfo frame records', () => {
+    const stderr = [
+      '  Duration: 00:01:00.00, start: 0.000000, bitrate: 5000 kb/s',
+      '    Metadata: comment: pts_time:0',
+      '[matroska,webm @ 000001aabbcc] pts_time:0',
+      '[Parsed_showinfo_1 @ 000001aabbcc] n:   0 pts: 120 pts_time:4.000000',
+      '[Parsed_showinfo_1 @ 000001aabbcc] n:   1 pts: 180 pts_time:6.000000'
+    ].join('\\n');
+    expect(parseSelectedFrameTimestamps(stderr)).toEqual([4000, 6000]);
+    expect(parseSelectedFrameTimestamps('pts_time:0 pts_time:3.25')).toEqual([]);
+  });
+
+  it('ignores invalid and negative timestamps in FFmpeg frame records', () => {
+    const stderr = [
+      '[Parsed_showinfo_1 @ 000001aabbcc] n: 0 pts: N/A pts_time:N/A',
+      '[Parsed_showinfo_1 @ 000001aabbcc] n: 1 pts: -1 pts_time:-1',
+      '[Parsed_showinfo_1 @ 000001aabbcc] n: 2 pts: 3 pts_time:3.25'
+    ].join('\\n');
+    expect(parseSelectedFrameTimestamps(stderr)).toEqual([3250]);
   });
 
   it('scales the FFmpeg timeout to long source videos while keeping a safe bound', () => {
@@ -60,7 +83,7 @@ describe('replay frame sampling', () => {
 
   it('reports a missing FFmpeg only for ENOENT, not for any message containing "not found"', () => {
     expect(describeExtractionFailure({ code: 'ENOENT' }).kind).toBe('ffmpeg-missing');
-    const streamError = describeExtractionFailure({ code: 1, stderr: 'Stream map 0:v:1 matches no streams.\nOutput file #0 not found', message: 'Command failed' });
+    const streamError = describeExtractionFailure({ code: 1, stderr: 'Stream map 0:v:1 matches no streams.\\nOutput file #0 not found', message: 'Command failed' });
     expect(streamError.kind).toBe('failed');
     expect(streamError.message).toContain('not found');
   });
@@ -71,7 +94,7 @@ describe('replay frame sampling', () => {
   });
 
   it('uses the stderr tail and never the full command line', () => {
-    const failure = describeExtractionFailure({ stderr: 'line one\nline two\nInvalid data found when processing input', message: 'Command failed: ffmpeg -i C:\\secret\\video.mp4' });
+    const failure = describeExtractionFailure({ stderr: 'line one\\nline two\\nInvalid data found when processing input', message: 'Command failed: ffmpeg -i C:\\\\secret\\\\video.mp4' });
     expect(failure.message).toContain('Invalid data found');
     expect(failure.message).not.toContain('secret');
     expect(describeExtractionFailure(undefined).kind).toBe('failed');
