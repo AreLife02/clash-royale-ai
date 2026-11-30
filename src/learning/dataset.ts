@@ -79,6 +79,13 @@ function sameMatch(left: TrainingDatasetMatch, right: TrainingDatasetMatch): boo
   return MATCH_FIELDS.every(field => left[field] === right[field]);
 }
 
+const REPLAY_EVENT_FIELDS = ['id', 'sourceId', 'matchId', 'timestampMs', 'type', 'player', 'cardKey', 'elixirBefore', 'lane', 'target', 'amount', 'phase', 'result', 'annotation'] as const;
+
+/** Same event ID must always describe the same complete replay event. */
+function sameReplayEvent(left: ReplayEvent, right: ReplayEvent): boolean {
+  return REPLAY_EVENT_FIELDS.every(field => left[field] === right[field]);
+}
+
 const FRAME_FILE = /^frame-\d{6}\.jpg$/;
 
 function matchIdentity(sourceId: string, videoHash: string, matchId: string): string {
@@ -115,6 +122,17 @@ export function buildReplayTrainingDataset(
     }
   }
 
+  const eventRecordsById = new Map<string, ReplayEvent[]>();
+  for (const event of events) {
+    const records = eventRecordsById.get(event.id) ?? [];
+    records.push(event);
+    eventRecordsById.set(event.id, records);
+  }
+  const conflictingEventIds = new Set<string>();
+  for (const [eventId, records] of eventRecordsById) {
+    if (records.some(record => !sameReplayEvent(record, records[0]))) conflictingEventIds.add(eventId);
+  }
+
   const examples: ReplayTrainingExample[] = [];
   const seen = new Set<string>();
   const seenEventIds = new Set<string>();
@@ -123,6 +141,12 @@ export function buildReplayTrainingDataset(
 
   for (const event of events) {
     if (event.type !== 'card-play' || event.annotation !== 'human-verified') continue;
+    if (conflictingEventIds.has(event.id)) {
+      skipped += 1;
+      if (!seenEventIds.has(event.id)) warnings.push(`Olay ${event.id}: aynı olay kimliği farklı içeriklerle kullanılmış; tüm kayıtlar veri setine eklenmedi.`);
+      seenEventIds.add(event.id);
+      continue;
+    }
     if (seenEventIds.has(event.id)) continue;
     seenEventIds.add(event.id);
     const source = sourceById.get(event.sourceId);
