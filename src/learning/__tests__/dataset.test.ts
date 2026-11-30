@@ -174,4 +174,25 @@ describe('human-verified replay training dataset', () => {
     expect(merged.added).toBe(0);
   });
 
+
+  it('uses the newest verified frame linked to an event regardless of review-history order', () => {
+    const olderFrame: ReviewDecision = {
+      ...decision, id: 'review-older-frame', frameKey: 'older-frame',
+      fileName: 'frame-000003.jpg', updatedAt: '2026-11-30T00:01:00.000Z'
+    };
+    const newerFrame: ReviewDecision = {
+      ...decision, id: 'review-newer-frame', frameKey: 'newer-frame',
+      fileName: 'frame-000004.jpg', updatedAt: '2026-11-30T00:02:00.000Z'
+    };
+
+    const forward = buildReplayTrainingDataset(replaySources, [event], [olderFrame, newerFrame], '2026-11-30T00:03:00.000Z');
+    const reversed = buildReplayTrainingDataset(replaySources, [event], [newerFrame, olderFrame], '2026-11-30T00:03:00.000Z');
+
+    expect(forward.dataset.examples).toHaveLength(1);
+    expect(reversed.dataset.examples).toHaveLength(1);
+    expect(forward.dataset.examples[0].frameFileName).toBe('frame-000004.jpg');
+    expect(reversed.dataset.examples[0].frameFileName).toBe('frame-000004.jpg');
+    expect(forward.dataset.examples[0].id).toBe(reversed.dataset.examples[0].id);
+  });
+
 });
