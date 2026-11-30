@@ -79,4 +79,74 @@ describe('human-verified replay training dataset', () => {
     expect(rejected.errors).toHaveLength(1);
     expect(rejected.dataset).toBe(built);
   });
+
+  it('orders review decisions by instant, not by timestamp text, across UTC offsets', () => {
+    const verifiedInIstanbul: ReviewDecision = { ...decision, updatedAt: '2026-11-30T03:00:00+03:00' }; // 00:00Z
+    const laterRejection: ReviewDecision = {
+      id: 'rejected', frameKey: decision.frameKey, timestampMs: 12_500, decision: 'not-card',
+      videoId: 'a'.repeat(64), fileName: 'frame-000003.jpg', updatedAt: '2026-11-30T00:30:00.000Z'
+    };
+    const report = buildReplayTrainingDataset(replaySources, [event], [verifiedInIstanbul, laterRejection], '2026-11-30T00:00:00.000Z');
+    expect(report.dataset.examples).toEqual([]);
+    expect(report.skipped).toBe(1);
+  });
+
+  it('excludes unknown card keys when building and rejects them on import', () => {
+    const unknown = { ...event, cardKey: 'not-a-card' };
+    const report = buildReplayTrainingDataset(replaySources, [unknown], [{ ...decision, cardKey: 'not-a-card' }], '2026-11-30T00:00:00.000Z');
+    expect(report.dataset.examples).toEqual([]);
+    expect(report.skipped).toBe(1);
+
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const tampered = JSON.parse(exportReplayTrainingDataset(built));
+    tampered.examples[0].cardKey = 'not-a-card';
+    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources).dataset).toBeNull();
+  });
+
+  it('reports repeated plays that map to one example identity instead of dropping them silently', () => {
+    const sameIdentity = { ...event, id: 'event-2' };
+    const second: ReviewDecision = { ...decision, id: 'review-2', frameKey: 'frame-key-2', eventId: 'event-2' };
+    const report = buildReplayTrainingDataset(replaySources, [event, sameIdentity], [decision, second], '2026-11-30T00:00:00.000Z');
+    expect(report.dataset.examples).toHaveLength(1);
+    expect(report.skipped).toBe(1);
+    expect(report.warnings[0]).toContain('yinelenen');
+  });
+
+  it('rejects imported examples whose match id differs only by surrounding whitespace', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const tampered = JSON.parse(exportReplayTrainingDataset(built));
+    const padded = ' match-1 ';
+    const example = tampered.examples[0];
+    // Keep the file internally consistent so only the whitespace rule can reject it.
+    example.matchId = padded;
+    example.id = `training-${encodeURIComponent(JSON.stringify([example.sourceId, example.videoHash, padded, example.player, example.timestampMs, example.cardKey]))}`;
+    tampered.matches[0].matchId = padded;
+    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources).dataset).toBeNull();
+  });
+
+  it('rejects two examples that claim the same source event', () => {
+    const otherEvent = { ...event, id: 'event-2', timestampMs: 20_000 };
+    const otherDecision: ReviewDecision = { ...decision, id: 'review-3', frameKey: 'frame-key-3', eventId: 'event-2', timestampMs: 20_000, fileName: 'frame-000004.jpg' };
+    const built = buildReplayTrainingDataset(replaySources, [event, otherEvent], [decision, otherDecision], '2026-11-30T00:00:00.000Z').dataset;
+    expect(built.examples).toHaveLength(2);
+    const tampered = JSON.parse(exportReplayTrainingDataset(built));
+    tampered.examples[1].eventId = tampered.examples[0].eventId;
+    expect(importReplayTrainingDataset(JSON.stringify(tampered), replaySources).dataset).toBeNull();
+  });
+
+  it('does not report a conflict when an imported example only has a different key order', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const reordered = { ...built, examples: [Object.fromEntries(Object.entries(built.examples[0]).reverse()) as typeof built.examples[0]] };
+    expect(mergeReplayTrainingDatasets(built, reordered)).toMatchObject({ added: 0, skipped: 1, errors: [] });
+  });
+
+  it('rejects a merge where one source event would produce two different examples', () => {
+    const built = buildReplayTrainingDataset(replaySources, [event], [decision], '2026-11-30T00:00:00.000Z').dataset;
+    const movedEvent = { ...event, timestampMs: 20_000 };
+    const movedDecision: ReviewDecision = { ...decision, id: 'review-moved', frameKey: 'frame-key-moved', timestampMs: 20_000, fileName: 'frame-000004.jpg' };
+    const other = buildReplayTrainingDataset(replaySources, [movedEvent], [movedDecision], '2026-11-30T00:00:00.000Z').dataset;
+    const merged = mergeReplayTrainingDatasets(built, other);
+    expect(merged.errors).toHaveLength(1);
+    expect(merged.dataset).toBe(built);
+  });
 });
