@@ -236,14 +236,15 @@ export default function CardVisionLab({
   function reviewKey(prediction: Prediction): string { return createReviewFrameKey({ videoId: videoSessionKey, sourceId, matchId, player, timestampMs: prediction.timestampMs, fileName: prediction.fileName }); }
   /** Machine guess kept only as provenance; "unknown" results never produce a card. */
   function suggestedCardKey(prediction: Prediction): string | undefined {
-    return prediction.guess?.cardKey ?? bestSlotMatch(prediction.slotMatches ?? [], prediction.matches)?.cardKey;
+    // Machine provenance must come only from the abstaining classifier, never raw nearest matches.
+    return prediction.guess?.cardKey;
   }
   /** Only a confident guess is pre-selected. Uncertain guesses require an explicit human choice. */
   function preselectedFor(prediction: Prediction): string | undefined {
     return preselectedCardKey(prediction.guess);
   }
   function rejectAsNotCard(prediction: Prediction) {
-    saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? suggestedCardKey(prediction), updatedAt: new Date().toISOString() });
+    saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, suggestedCardKey: suggestedCardKey(prediction), updatedAt: new Date().toISOString() });
     setMessage(`${timestampLabel(prediction.timestampMs)} karesi kart olayı olarak reddedildi; replay ve eğitim verisine eklenmedi.`);
   }
   function confirmCard(prediction: Prediction) {
@@ -438,8 +439,8 @@ export default function CardVisionLab({
                     <label>Doğru kartı seç / öneriyi düzelt
                       <select value={selectedCard} onChange={event => setSelectedCards(current => ({ ...current, [prediction.fileName]: event.target.value }))}>
                         {!selectedCard && <option value="" disabled>Güvenli öneri yok — kartı kendin seç</option>}
-                        {(prediction.slotMatches ?? []).filter(slot => slot.matches.length).map(slot => <optgroup key={slot.slotIndex} label={`${slot.slotIndex + 1}. yuva önerileri`}>{slot.matches.map(match => <option key={`${slot.slotIndex}-${match.cardKey}`} value={match.cardKey}>{cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey} ({percent(match.similarity)})</option>)}</optgroup>)}
-                        {prediction.matches.length > 0 && <optgroup label="Eski tam el örnekleri">{prediction.matches.map(match => <option key={`whole-${match.cardKey}`} value={match.cardKey}>{cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey} ({percent(match.similarity)})</option>)}</optgroup>}
+                        {(prediction.slotMatches ?? []).filter(slot => slot.classification.status !== 'unknown' && slot.classification.cardKey && slot.matches.length).map(slot => <optgroup key={slot.slotIndex} label={`${slot.slotIndex + 1}. yuva · ${STATUS_LABELS[slot.classification.status]}`}>{slot.matches.map(match => <option key={`${slot.slotIndex}-${match.cardKey}`} value={match.cardKey}>{cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey} ({percent(match.similarity)})</option>)}</optgroup>)}
+                        {prediction.wholeHandClassification && prediction.wholeHandClassification.status !== 'unknown' && prediction.wholeHandClassification.cardKey && prediction.matches.length > 0 && <optgroup label={`Eski tam el · ${STATUS_LABELS[prediction.wholeHandClassification.status]}`}>{prediction.matches.map(match => <option key={`whole-${match.cardKey}`} value={match.cardKey}>{cards.find(card => card.key === match.cardKey)?.name ?? match.cardKey} ({percent(match.similarity)})</option>)}</optgroup>}
                         <optgroup label="Kartı elle seç">{availableCards.map(card => <option key={`manual-${card.key}`} value={card.key}>{card.name}</option>)}</optgroup>
                       </select>
                     </label>
