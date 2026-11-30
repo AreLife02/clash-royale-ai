@@ -64,6 +64,17 @@ const EXAMPLE_FIELDS = ['id', 'eventId', 'sourceId', 'sourceVideoId', 'videoHash
 function sameExample(left: ReplayTrainingExample, right: ReplayTrainingExample): boolean {
   return EXAMPLE_FIELDS.every(field => left[field] === right[field]);
 }
+
+const SOURCE_FIELDS = ['sourceId', 'sourceVideoId', 'title', 'url'] as const;
+function sameSource(left: TrainingDatasetSource, right: TrainingDatasetSource): boolean {
+  return SOURCE_FIELDS.every(field => left[field] === right[field]);
+}
+
+const MATCH_FIELDS = ['id', 'sourceId', 'sourceVideoId', 'videoHash', 'matchId'] as const;
+function sameMatch(left: TrainingDatasetMatch, right: TrainingDatasetMatch): boolean {
+  return MATCH_FIELDS.every(field => left[field] === right[field]);
+}
+
 const FRAME_FILE = /^frame-\d{6}\.jpg$/;
 
 function matchIdentity(sourceId: string, videoHash: string, matchId: string): string {
@@ -252,8 +263,20 @@ export function exportReplayTrainingDataset(dataset: ReplayTrainingDataset): str
 
 /** Additive and idempotent merge; conflicting example identities are rejected atomically. */
 export function mergeReplayTrainingDatasets(existing: ReplayTrainingDataset, incoming: ReplayTrainingDataset): { dataset: ReplayTrainingDataset; errors: string[]; added: number; skipped: number } {
-  const byId = new Map(existing.examples.map(example => [example.id, example]));
-  const idByEvent = new Map(existing.examples.map(example => [example.eventId, example.id]));
+  const byId = new Map<string, ReplayTrainingExample>();
+  const idByEvent = new Map<string, string>();
+  for (const example of existing.examples) {
+    const previous = byId.get(example.id);
+    if (previous && !sameExample(previous, example)) {
+      return { dataset: existing, errors: [`Mevcut veri setinde çakışan eğitim örneği kimliği: ${example.id}`], added: 0, skipped: 0 };
+    }
+    const eventOwner = idByEvent.get(example.eventId);
+    if (eventOwner !== undefined && eventOwner !== example.id) {
+      return { dataset: existing, errors: [`Mevcut veri setinde aynı olay farklı örnek kimliklerine bağlı: ${example.eventId}`], added: 0, skipped: 0 };
+    }
+    byId.set(example.id, example);
+    idByEvent.set(example.eventId, example.id);
+  }
   let skipped = 0;
   for (const example of incoming.examples) {
     const previous = byId.get(example.id);
@@ -268,11 +291,27 @@ export function mergeReplayTrainingDatasets(existing: ReplayTrainingDataset, inc
     byId.set(example.id, example);
     idByEvent.set(example.eventId, example.id);
   }
+  const sources = new Map<string, TrainingDatasetSource>();
+  for (const source of [...existing.sources, ...incoming.sources]) {
+    const previous = sources.get(source.sourceId);
+    if (previous && !sameSource(previous, source)) {
+      return { dataset: existing, errors: [`Çakışan kaynak kimliği: ${source.sourceId}`], added: 0, skipped: 0 };
+    }
+    sources.set(source.sourceId, source);
+  }
+
+  const matches = new Map<string, TrainingDatasetMatch>();
+  for (const match of [...existing.matches, ...incoming.matches]) {
+    const previous = matches.get(match.id);
+    if (previous && !sameMatch(previous, match)) {
+      return { dataset: existing, errors: [`Çakışan maç kimliği: ${match.id}`], added: 0, skipped: 0 };
+    }
+    matches.set(match.id, match);
+  }
+
   const examples = [...byId.values()].sort((a, b) => a.timestampMs - b.timestampMs || a.id.localeCompare(b.id));
-  const sources = new Map([...existing.sources, ...incoming.sources].map(source => [source.sourceId, source]));
-  const matches = new Map([...existing.matches, ...incoming.matches].map(match => [match.id, match]));
   return {
     dataset: { schemaVersion: 1, exportedAt: isNotOlder(incoming.exportedAt, existing.exportedAt) ? incoming.exportedAt : existing.exportedAt, sources: [...sources.values()], matches: [...matches.values()], examples },
-    errors: [], added: examples.length - existing.examples.length, skipped
+    errors: [], added: byId.size - existing.examples.length, skipped
   };
 }
