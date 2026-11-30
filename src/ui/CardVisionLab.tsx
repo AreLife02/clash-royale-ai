@@ -4,11 +4,12 @@ import { replaySources } from '../learning/sources';
 import { createReviewFrameKey, createVerifiedCardPlayEvent, hasDuplicateReplayEvent } from '../learning/review';
 import type { ReplayEvent } from '../learning/types';
 import { findHandChangeCandidates, type HandChangeCandidate } from '../learning/temporal-hand-tracking';
-import { bestSlotMatch, findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
+import { findHandSlotChangeCandidates, matchesHandSlotSample, matchesWholeHandSample, sameCropRegion, splitHandRegionIntoSlots, type HandSlotChangeCandidate, type HandSlotFeature, type HandSlotIndex } from '../learning/hand-slots';
 import { appendCardVisualSample } from '../learning/sample-storage';
+import { buildReplayTrainingDataset, exportReplayTrainingDataset } from '../learning/dataset';
 import { appendReviewDecision, importReviewHistory, latestReviewDecision, normalizeStoredReviewHistory, reviewHistoryToCsv, serializeReviewHistory, type ReviewDecision } from '../learning/review-history';
 import {
-  DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
+  assessCardMatches, DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
   type CardVisualSample, type CropRegion, type VisionRegionType
 } from '../learning/vision';
 
@@ -226,12 +227,35 @@ export default function CardVisionLab({
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setMessage('Etiketli örnek silindi.');
   }
+  function exportHumanVerifiedDataset() {
+    const report = buildReplayTrainingDataset(replaySources, existingEvents, decisions);
+    if (!report.dataset.examples.length) {
+      setMessage('Dışa aktarılacak doğrulanmış eğitim örneği yok. Önce gerçek maç karelerini inceleyip kart olaylarını insan olarak onayla.');
+      return;
+    }
+    const content = exportReplayTrainingDataset(report.dataset);
+    const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'clash-royale-training-dataset-manifest.json';
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setMessage(`Manifest indirildi: ${report.dataset.examples.length} insan onaylı örnek, ${report.dataset.matches.length} maç, ${report.skipped} atlanan olay. Kare görüntüleri bu JSON dosyasına dahil değildir.`);
+  }
+
   function reviewKey(prediction: Prediction): string { return createReviewFrameKey({ videoId: videoSessionKey, sourceId, matchId, player, timestampMs: prediction.timestampMs, fileName: prediction.fileName }); }
   function suggestedCardKey(prediction: Prediction): string | undefined {
-    return bestSlotMatch(prediction.slotMatches ?? [], prediction.matches)?.cardKey;
+    const bestByCard = new Map<string, ReturnType<typeof rankCardMatches>[number]>();
+    for (const match of [...(prediction.slotMatches ?? []).flatMap(slot => slot.matches), ...prediction.matches]) {
+      const previous = bestByCard.get(match.cardKey);
+      if (!previous || match.similarity > previous.similarity) bestByCard.set(match.cardKey, match);
+    }
+    const assessment = assessCardMatches([...bestByCard.values()]);
+    return assessment.status === 'candidate' ? assessment.candidate?.cardKey : undefined;
   }
   function rejectAsNotCard(prediction: Prediction) {
-    saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? suggestedCardKey(prediction), updatedAt: new Date().toISOString() });
+    saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'not-card', sourceId, matchId: matchId.trim(), player, videoId: videoSessionKey, fileName: prediction.fileName, suggestedCardKey: selectedCards[prediction.fileName] ?? suggestedCardKey(prediction), updatedAt: new Date().toISOString() });
     setMessage(`${timestampLabel(prediction.timestampMs)} karesi kart olayı olarak reddedildi; replay ve eğitim verisine eklenmedi.`);
   }
   function confirmCard(prediction: Prediction) {
@@ -251,7 +275,7 @@ export default function CardVisionLab({
         return;
       }
       onVerifiedEvent(event);
-      saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'verified', sourceId, matchId: matchId.trim(), player, fileName: prediction.fileName, cardKey: event.cardKey, suggestedCardKey: suggestedCardKey(prediction), eventId: event.id, elixirBefore: event.elixirBefore, updatedAt: new Date().toISOString() });
+      saveDecision({ id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, frameKey: reviewKey(prediction), timestampMs: prediction.timestampMs, decision: 'verified', sourceId, matchId: matchId.trim(), player, videoId: videoSessionKey, fileName: prediction.fileName, cardKey: event.cardKey, suggestedCardKey: suggestedCardKey(prediction), eventId: event.id, elixirBefore: event.elixirBefore, updatedAt: new Date().toISOString() });
       setMessage(`${timestampLabel(prediction.timestampMs)} zamanındaki ${cards.find(card => card.key === event.cardKey)?.name ?? event.cardKey} olayı insan tarafından doğrulandı ve replay kayıtlarına eklendi.`);
     } catch (error) {
       setMessage(String(error));
@@ -309,6 +333,10 @@ export default function CardVisionLab({
         </div>
       )}
       <div className="review-audit">
+        <div className="section-title">
+          <div><strong>Eğitim veri seti</strong><p>Yalnızca son insan onayı geçerli olan kart olaylarından kaynak/maç manifesti oluşturur.</p></div>
+          <button type="button" onClick={exportHumanVerifiedDataset} disabled={!existingEvents.some(event => event.type === 'card-play' && event.annotation === 'human-verified')}>Doğrulanmış veri seti manifestini indir</button>
+        </div>
         <div className="review-audit-head">
           <div><strong>İnceleme geçmişi</strong><span>{decisions.length} kayıt · {decisions.filter(item => item.decision === 'verified').length} onay · {decisions.filter(item => item.decision === 'not-card').length} ret</span></div>
           <div className="vision-actions"><label className="review-import-button">JSON içe aktar<input type="file" accept=".json,application/json" onChange={importReviewHistoryFile} /></label><button type="button" onClick={() => downloadReviewHistory('json')} disabled={!decisions.length}>JSON dışa aktar</button><button type="button" onClick={() => downloadReviewHistory('csv')} disabled={!decisions.length}>CSV dışa aktar</button></div>

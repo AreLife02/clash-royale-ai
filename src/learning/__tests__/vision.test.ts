@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_VISION_REGIONS, rankCardMatches, visualFeatureDistance, type CardVisualSample } from '../vision';
+import { assessCardMatches, DEFAULT_VISION_REGIONS, rankCardMatches, visualFeatureDistance, type CardVisualSample } from '../vision';
 
 const sample = (cardKey: string, feature: number[]): CardVisualSample => ({
   id: cardKey, cardKey, feature, region: { x: 0, y: 0, width: 1, height: 1 },
@@ -26,7 +26,24 @@ describe('card visual matching', () => {
     expect(matches.map(match => match.cardKey)).toEqual(['hog-rider', 'knight']);
     expect(matches[0].similarity).toBe(90);
   });
-  it('ignores malformed feature dimensions', () => {
+  it('ignores malformed dimensions and non-finite feature values', () => {
     expect(rankCardMatches([0, 0], [sample('knight', [0])])).toEqual([]);
+    expect(rankCardMatches([Number.NaN], [sample('knight', [0])])).toEqual([]);
+    expect(visualFeatureDistance([0, Number.NaN], [0, 1])).toBe(1);
+  });
+  it('rejects low similarity and ambiguous visual candidates without auto-labelling', () => {
+    expect(assessCardMatches([{ cardKey: 'hog-rider', similarity: 70, distance: 0.3 }]).status).toBe('low-similarity');
+    expect(assessCardMatches([
+      { cardKey: 'hog-rider', similarity: 91, distance: 0.09 },
+      { cardKey: 'knight', similarity: 89, distance: 0.11 }
+    ]).status).toBe('ambiguous');
+    expect(assessCardMatches([
+      { cardKey: 'hog-rider', similarity: 96, distance: 0.04 },
+      { cardKey: 'knight', similarity: 80, distance: 0.2 }
+    ])).toMatchObject({ status: 'candidate', requiresHumanReview: true, candidate: { cardKey: 'hog-rider' } });
+    expect(assessCardMatches([]).status).toBe('no-match');
+  });
+  it('rejects invalid visual decision thresholds', () => {
+    expect(() => assessCardMatches([], { minimumSimilarity: 101 })).toThrow();
   });
 });

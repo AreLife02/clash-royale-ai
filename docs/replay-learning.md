@@ -38,9 +38,26 @@ This is not a pretrained card detector, OCR system, calibrated confidence model,
 Every frame match remains a proposal until a person reviews it. The reviewer selects the matching source video and match ID, identifies blue/red player, enters the observed elixir-before-play value, and can keep the suggested card or correct it to any catalogue card. Only the explicit confirmation action creates a card-play event. The event retains the source ID, exact frame timestamp in milliseconds, match ID, player, card key and elixir value, and is marked human-verified.
 The "Kart değil, reddet" action records the rejection locally and does not create an event. Every review decision is appended to a local audit history instead of replacing an earlier decision; each record includes a unique review ID, source, match, player, frame filename and timestamp, decision, proposed/confirmed card, and linked replay event ID when approved. The history panel shows the latest decisions and counts, and exports the complete history as versioned JSON or spreadsheet-safe CSV. JSON backups can be imported and merged without overwriting local history: exact duplicate IDs are skipped, conflicting IDs or malformed records reject the entire import, and legacy records without IDs are migrated to deterministic IDs. Existing legacy review entries remain readable and are retained in exports. Similarity scores never become confidence or training labels. Duplicate event IDs and duplicate semantic identities (same source, match, timestamp, type, player and card) are rejected; appending the same verified event is idempotent. Learning metrics count only human-verified card-play events. Rejected frames and unconfirmed proposals do not contribute to training metrics.
 
-## Next stages
-1. Add region-specific observation extractors for hand, arena and towers, then distinguish a card held in hand from an actual card play; card presence in hand must not be treated as proof of a card play.
-2. Build match-state observations (elixir, cycle, tower health and phase) from manually verified events before evaluating any learned policy.
-3. Evaluate archetype-specific policies on separated train/validation matches to avoid match leakage.
+## Training quality, split and evaluation foundation
+`src/learning/training.ts` now provides:
+- `auditTrainingDataset`: example, source, match and per-card counts; class imbalance; low-sample warnings; and an explicit empty-dataset warning.
+- `splitReplayTrainingDataset`: deterministic train/validation/test assignment. Every example sharing the same local video SHA-256 and match ID stays in one partition, preventing frames from one match leaking across partitions. The default proportions are 70/15/15. Small datasets may leave validation or test empty; the function reports this rather than inventing a score.
+- `evaluateCardPredictions`: accuracy, prediction coverage, per-card precision/recall/F1, confusion matrix, missing predictions and unknown predictions. It rejects duplicate and out-of-test-set prediction IDs. Callers must pass only the held-out test partition.
+
+The visual matcher also rejects malformed feature vectors and exposes `assessCardMatches`. The review screen preselects a card only when the visual match clears the configured similarity and separation thresholds; weak or ambiguous neighbours remain unselected for manual review. Even a strong candidate never becomes a training label automatically. Similarity is not a calibrated probability.
+
+## Human-verified dataset manifest export
+
+Card Vision Lab can export a versioned JSON manifest from the local replay event ledger and append-only review history. The builder rechecks the latest decision for each frame and requires a verified decision, a matching human-verified card-play event, the local video SHA-256, and a generated frame filename. Rejected, superseded, incomplete, or conflicting records are skipped.
+
+This export is a provenance/label manifest, not a portable image dataset: it contains frame filenames and timestamps but does not embed JPEG bytes or copy the source video. The referenced frame files remain in the app's local user-data directory. Keep the original video and frame directory together when preparing an actual image-training archive. An empty export is intentionally blocked; no synthetic examples are generated.
+
+## Real-match validation status
+The repository currently has a small public video-reference registry but no imported, human-verified card-play dataset from actual matches. Automated tests use synthetic fixtures to verify the pipeline, not to claim real-game recognition accuracy. A real benchmark remains blocked until reviewed events are collected from multiple separate matches and their corresponding local video/frame provenance is available.
+
+## Remaining work after real examples arrive
+1. Collect enough reviewed card-play examples across multiple independent matches, decks and card classes.
+2. Run the deterministic split and evaluate on the untouched test partition; report per-card metrics and confusion matrix.
+3. Only then decide whether the RGB feature extractor needs replacement with a trained image model. Do not tune against the test partition.
 
 The seed registry is deliberately small (eight candidates). Expand it only with stable, directly checked video links and clear player/archetype metadata. Prefer official tournament sources for competitive play; creator gameplay is useful for focused deck behaviour but must not be mislabeled as CRL footage.
