@@ -76,11 +76,30 @@ describe('HandObservation to CardVisualSample', () => {
 
   it('requires complete provenance when creating a new observation', () => {
     const { id: _ignoredId, kind: _ignoredKind, verification: _ignoredVerification, ...input } = base;
-    const observation = createVerifiedHandObservation(input);
+    const observation = createVerifiedHandObservation({
+      ...input, verification: 'human-verified-hand-presence', videoHash: base.videoHash!,
+      sessionId: base.sessionId!, slotIndex: base.slotIndex!, crop: base.crop!
+    });
     expect(observation.kind).toBe('hand-presence');
     expect(observation.verification).toBe('human-verified-hand-presence');
     expect(observation.videoHash).toBe(base.videoHash);
     expect(observation.sessionId).toBe(base.sessionId);
     expect(observation.slotIndex).toBe(2);
+  });
+
+  it('creates a different sample and observation identity when the crop changes', () => {
+    const first = handObservationToCardVisualSample(base);
+    const second = handObservationToCardVisualSample({ ...base, crop: { ...base.crop!, x: 0.51 } });
+    expect(first.sample?.id).not.toBe(second.sample?.id);
+    const toInput = (crop: NonNullable<HandObservation['crop']>) => {
+      const { id: _id, kind: _kind, verification: _verification, ...rest } = { ...base, crop };
+      return {
+        ...rest, verification: 'human-verified-hand-presence' as const,
+        videoHash: base.videoHash!, sessionId: base.sessionId!, slotIndex: base.slotIndex!, crop
+      };
+    };
+    const firstObservation = createVerifiedHandObservation(toInput(base.crop!));
+    const secondObservation = createVerifiedHandObservation(toInput({ ...base.crop!, x: 0.51 }));
+    expect(firstObservation.id).not.toBe(secondObservation.id);
   });
 });

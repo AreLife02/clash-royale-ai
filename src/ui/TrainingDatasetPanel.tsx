@@ -16,6 +16,11 @@ function dateStamp(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** UI guard kept pure so the delayed-store-loading behavior can be regression-tested. */
+export function datasetActionsEnabled(storeLoaded: boolean, busy: boolean): boolean {
+  return storeLoaded && !busy;
+}
+
 async function persistDataset(records: DatasetImageRecord[], images: Map<string, Uint8Array>): Promise<string | null> {
   if (!window.crDataset) return 'Veri seti yalnızca masaüstü uygulamasında saklanabilir.';
   if (!records.length) return null;
@@ -70,6 +75,7 @@ export default function TrainingDatasetPanel({
   const split = useMemo(() => splitDatasetByVideo(records), [records]);
 
   async function buildFromSamples() {
+    if (!storeLoaded) { setMessage('Kayıtlı veri seti yüklenmeden işlem başlatılamaz.'); return; }
     if (!window.crReplay || !window.crDataset) {
       setMessage('Veri seti oluşturma yalnızca masaüstü uygulamasında kullanılabilir.');
       return;
@@ -108,6 +114,7 @@ export default function TrainingDatasetPanel({
   }
 
   async function exportPackage() {
+    if (!storeLoaded) { setMessage('Kayıtlı veri seti yüklenmeden işlem başlatılamaz.'); return; }
     if (!window.crDataset) { setMessage('Dışa aktarma yalnızca masaüstü uygulamasında kullanılabilir.'); return; }
     if (!records.length) { setMessage('Dışa aktarılacak doğrulanmış görüntü kaydı yok.'); return; }
     setBusy(true);
@@ -125,6 +132,7 @@ export default function TrainingDatasetPanel({
   }
 
   async function importPackage() {
+    if (!storeLoaded) { setMessage('Kayıtlı veri seti yüklenmeden işlem başlatılamaz.'); return; }
     if (!window.crDataset) { setMessage('İçe aktarma yalnızca masaüstü uygulamasında kullanılabilir.'); return; }
     setBusy(true);
     try {
@@ -165,6 +173,7 @@ export default function TrainingDatasetPanel({
   }
 
   const sampleCount = samples.length;
+  const actionsEnabled = datasetActionsEnabled(storeLoaded, busy);
 
   return (
     <div className="training-dataset">
@@ -180,12 +189,12 @@ export default function TrainingDatasetPanel({
         Eski (köken bilgisi olmayan) örnekler hariç tutulur. Kartın elde görünmesi kart oynandığı anlamına gelmez; bu set eğitim görüntüsüdür, hamle kaydı değildir.
       </p>
       <div className="vision-actions">
-        <button type="button" onClick={buildFromSamples} disabled={busy || !sampleCount}>Gerçek görüntü veri setini oluştur</button>
-        <button type="button" onClick={exportPackage} disabled={busy || !records.length}>ZIP dışa aktar</button>
-        <button type="button" onClick={() => void importPackage()} disabled={busy}>ZIP içe aktar</button>
+        <button type="button" onClick={buildFromSamples} disabled={!actionsEnabled || !sampleCount}>Gerçek görüntü veri setini oluştur</button>
+        <button type="button" onClick={exportPackage} disabled={!actionsEnabled || !records.length}>ZIP dışa aktar</button>
+        <button type="button" onClick={() => void importPackage()} disabled={!actionsEnabled}>ZIP içe aktar</button>
       </div>
       {message && <p className="vision-message">{message}</p>}
-      {!storeLoaded && <p className="vision-region-hint">Kayıtlı veri seti kontrol ediliyor...</p>}
+      {!storeLoaded && <p className="vision-region-hint">Kayıtlı veri seti kontrol ediliyor; veri işlemleri bu sırada kilitli...</p>}
       {records.length > 0 && (
         <>
           <div className="replay-stats">

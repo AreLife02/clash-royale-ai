@@ -25,4 +25,14 @@ describe('append card visual samples', () => {
     const result = appendCardVisualSample([sample('a'), sample('b')], sample('c'), 2);
     expect(result.map(item => item.id)).toEqual(['b', 'c']);
   });
+
+  it('keeps the old sample when a legacy producer reuses its id with a new crop', () => {
+    const oldSample = { ...sample('same'), region: { x: 0.4, y: 0.7, width: 0.07, height: 0.2 } };
+    const newSample = { ...oldSample, region: { x: 0.5, y: 0.7, width: 0.07, height: 0.2 } };
+    const result = appendCardVisualSample([oldSample], newSample, 10);
+    expect(result).toHaveLength(2);
+    expect(result[0].id).toBe('same');
+    expect(result[1].id).not.toBe('same');
+    expect(result[1].region.x).toBe(0.5);
+  });
 });

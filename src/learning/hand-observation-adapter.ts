@@ -27,9 +27,13 @@ export type HandObservation = {
   crop?: CropRegion;
 };
 
-export type VerifiedHandObservationInput = Omit<HandObservation, 'id' | 'kind' | 'verification'> & {
+export type VerifiedHandObservationInput = Omit<HandObservation, 'id' | 'kind' | 'verification' | 'videoHash' | 'sessionId' | 'slotIndex' | 'crop'> & {
   verification?: 'human-verified-hand-presence';
   feature?: number[];
+  videoHash: string;
+  sessionId: string;
+  slotIndex: 0 | 1 | 2 | 3;
+  crop: CropRegion;
 };
 
 export type HandObservationRejectionReason =
@@ -98,10 +102,11 @@ export function handObservationToCardVisualSample(
   const slotIndex = observation.slotIndex as 0 | 1 | 2 | 3;
   const crop = observation.crop as CropRegion;
   const observedAt = observation.observedAt as string;
+  const cropKey = encodeURIComponent(JSON.stringify([crop.x, crop.y, crop.width, crop.height]));
 
   const id = typeof observation.id === 'string' && observation.id.trim()
-    ? `sample-${observation.id}`
-    : `sample-${observation.videoHash}-${observation.sessionId}-${observation.fileName}-${observation.slotIndex}-${observation.timestampMs}`;
+    ? `sample-${observation.id}-${cropKey}`
+    : `sample-${videoHash}-${sessionId}-${observation.fileName}-${slotIndex}-${timestampMs}-${cropKey}`;
   return {
     sample: {
       id,
@@ -133,7 +138,7 @@ export function createVerifiedHandObservation(input: VerifiedHandObservationInpu
   };
   const converted = handObservationToCardVisualSample(observation, input.feature ?? []);
   if (!converted.sample) throw new Error(`Eksik veya geçersiz insan doğrulamalı el gözlemi: ${converted.reason}`);
-  const fingerprint = [input.sourceId.trim(), input.matchId.trim(), input.timestampMs, input.player, input.cardKey.trim(), input.videoHash, input.sessionId, input.slotIndex].join('|');
+  const fingerprint = [input.sourceId.trim(), input.matchId.trim(), input.timestampMs, input.player, input.cardKey.trim(), input.videoHash, input.sessionId, input.slotIndex, input.crop.x, input.crop.y, input.crop.width, input.crop.height].join('|');
   return { ...observation, id: `hand-${encodeURIComponent(fingerprint)}` };
 }
 
