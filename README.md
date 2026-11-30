@@ -10,13 +10,14 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 - Replay Lab: sekiz doğrulanmış video bağlantısı, JSON olay içe aktarma/yerel saklama ve FFmpeg ile yerel videodan 2/5/10 saniye aralıklı kare çıkarımı (varsayılan 5 saniye, 900 kare sınırı, kaynak videonun gerçek kare zaman damgaları)
 - Replay event şeması: kart oynama, kule hasarı, kule yıkımı, iksir aşaması ve maç sonucu
 - Kaynak ve olay doğrulaması; yalnızca insan tarafından doğrulanmış kart olayları öğrenme kapsamına girer
+- Video bazlı veri hazırlık raporu; her kart için bağımsız video kapsamını ölçer ve makine önerilerini etiket saymaz
 - GitHub Actions: typecheck, Vitest ve üretim derlemesi
 
 > Önemli: Video bağlantılarının eklenmesi, videoların indirildiği veya AI'ın bunlardan otomatik öğrendiği anlamına gelmez. Henüz otomatik video analizi ya da eğitilmiş profesyonel model yoktur. Replay Lab şu anda kaynak havuzunu ve veri hazırlama altyapısını gösterir.
 
 ## Replay Learning
 
-Ayrıntılar için [docs/replay-learning.md](docs/replay-learning.md) dosyasına bak.
+Ayrıntılar için [docs/replay-learning.md](docs/replay-learning.md) dosyasına bak. Gerçek maç verisinden model ve uçtan uca AI'a geçiş kapıları için [docs/real-match-data-pipeline.md](docs/real-match-data-pipeline.md) dosyasına bak.
 
 Kaynaklar [src/learning/sources.ts](src/learning/sources.ts) içinde tutulur. Her kayıt video kimliği, kanal, oyuncular, arketip etiketleri, yayın tarihi ve doğrulanmışsa süre bilgisi içerir.
 
