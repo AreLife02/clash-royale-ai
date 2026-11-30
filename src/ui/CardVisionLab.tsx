@@ -11,10 +11,12 @@ import {
   DEFAULT_VISION_REGIONS, VISION_REGION_LABELS, extractCardFeature, rankCardMatches,
   type CardVisualSample, type CropRegion, type VisionRegionType
 } from '../learning/vision';
+import { observeLiveFrame } from '../learning/live-perception';
+import type { LiveGameState } from '../engine/live-state';
 
 type Frame = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
 type SlotPrediction = { slotIndex: HandSlotIndex; matches: ReturnType<typeof rankCardMatches> };
-type Prediction = { fileName: string; timestampMs: number; matches: ReturnType<typeof rankCardMatches>; slotMatches?: SlotPrediction[]; feature?: number[]; error?: string };
+type Prediction = { fileName: string; timestampMs: number; matches: ReturnType<typeof rankCardMatches>; slotMatches?: SlotPrediction[]; feature?: number[]; liveState?: LiveGameState; error?: string };
 const STORAGE_KEY = 'clash-royale-ai.card-vision-samples.v1';
 const REGION_STORAGE_KEY = 'clash-royale-ai.card-vision-regions.v1';
 const REVIEW_STORAGE_KEY = 'clash-royale-ai.card-vision-reviews.v1';
@@ -203,9 +205,18 @@ export default function CardVisionLab({
             slotMatches.push({ slotIndex: slot.slotIndex, matches: rankCardMatches(slotFeature, slotSamples, 3) });
           } catch { /* A failed slot crop must not invalidate the other slots or the frame. */ }
         }
+        let liveState: LiveGameState | undefined;
+        if (frame.dataUrl) {
+          try {
+            liveState = await observeLiveFrame(
+              { dataUrl: frame.dataUrl, capturedAtMs: frame.timestampMs, matchId },
+              { regions: { hand: regions.hand }, samples }
+            );
+          } catch { /* The raw prediction remains useful even when state assembly fails. */ }
+        }
         results.push({
           fileName: frame.fileName, timestampMs: frame.timestampMs, feature,
-          matches: feature ? rankCardMatches(feature, handSamples, 3) : [],
+          matches: feature ? rankCardMatches(feature, handSamples, 3) : [], liveState,
           slotMatches, error
         });
       }
@@ -383,6 +394,7 @@ export default function CardVisionLab({
             return (
               <article className="vision-review-item" key={prediction.fileName}>
                 <div><b>{prediction.fileName}</b><span>{timestampLabel(prediction.timestampMs)} · {prediction.error ? 'Görüntü hatası' : [...(prediction.slotMatches ?? []).flatMap(slot => slot.matches.map(item => `${slot.slotIndex + 1}. yuva: ${cards.find(card => card.key === item.cardKey)?.name ?? item.cardKey} (${percent(item.similarity)})`)), ...prediction.matches.map(item => `Tam el: ${cards.find(card => card.key === item.cardKey)?.name ?? item.cardKey} (${percent(item.similarity)})`)].join(' / ') || 'Öneri yok'}</span></div>
+                {prediction.liveState && <small>Canlı durum: {prediction.liveState.self.hand.filter(slot => slot.cardKey).length}/4 el kartı eşleşti · İksir: bilinmiyor · Kuleler: bilinmiyor · Arena birlikleri: henüz algılanmadı</small>}
                 {decision ? <p className="review-status">{decision.decision === 'verified' ? `Doğrulandı: ${cards.find(card => card.key === decision.cardKey)?.name ?? decision.cardKey}` : 'Kart değil olarak reddedildi'}</p> : (
                   <>
                     <label>Doğru kartı seç / öneriyi düzelt
