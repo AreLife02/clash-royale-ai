@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardClassification } from '../card-classifier';
 import { splitHandRegionIntoSlots, type HandSlotIndex } from '../hand-slots';
 import {
-  classifySlotFeature, evaluateHandSlots, pickFrameGuess, preselectedCardKey,
+  classifySlotFeature, evaluateHandSlots, machineSuggestedCardKey, pickFrameGuess, preselectedCardKey, reviewSuggestionMatches,
   REASON_LABELS, STATUS_LABELS
 } from '../frame-recognition';
 import { DEFAULT_VISION_REGIONS, type CardVisualSample } from '../vision';
@@ -37,6 +37,21 @@ describe('frame guess selection', () => {
 
   it('falls back to a legacy whole-hand result', () => {
     expect(pickFrameGuess([], result('uncertain', 'knight', 0.2))?.source).toBe('whole-hand');
+  });
+
+  it('never saves a raw nearest match as machine provenance after abstention', () => {
+    const rawMatches = [{ cardKey: 'knight', similarity: 0.35 }, { cardKey: 'archers', similarity: 0.4 }];
+    const unknown = result('unknown');
+    expect(pickFrameGuess([{ slotIndex: 0, classification: unknown }])).toBeUndefined();
+    expect(machineSuggestedCardKey(undefined)).toBeUndefined();
+    expect(reviewSuggestionMatches(rawMatches, unknown)).toEqual([]);
+    expect(reviewSuggestionMatches(rawMatches, undefined)).toEqual([]);
+  });
+
+  it('keeps ranked alternatives as review hints only for confident or uncertain classifications', () => {
+    const rawMatches = [{ cardKey: 'knight', similarity: 0.05 }];
+    expect(reviewSuggestionMatches(rawMatches, result('confident', 'knight', 0.05))).toEqual(rawMatches);
+    expect(reviewSuggestionMatches(rawMatches, result('uncertain', 'knight', 0.2))).toEqual(rawMatches);
   });
 
   it('pre-selects only confident guesses', () => {
