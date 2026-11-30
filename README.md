@@ -11,9 +11,13 @@ Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odak
 - Replay event şeması: kart oynama, kule hasarı, kule yıkımı, iksir aşaması ve maç sonucu
 - Kaynak ve olay doğrulaması; yalnızca insan tarafından doğrulanmış kart olayları öğrenme kapsamına girer
 - Video bazlı veri hazırlık raporu; her kart için bağımsız video kapsamını ölçer ve makine önerilerini etiket saymaz
+- İnsan onaylı olaylarla kare dosyalarını tam kaynak/maç/oyuncu/zaman damgası eşleşmesi üzerinden birleştiren sürümlü görüntü veri seti manifesti
+- Video kimliğine göre sızıntısız train/test ayırma altyapısı
+- Açık mesafe eşiği ve belirsiz sonucu olan deneysel 8x8 RGB kart prototip tanıma temeli
+- Doğrulanmış olaylardan ihtiyatlı maç durumu çıkarımı ve insan kararlarıyla çevrimdışı strateji uyum ölçümü
 - GitHub Actions: typecheck, Vitest ve üretim derlemesi
 
-> Önemli: Video bağlantılarının eklenmesi, videoların indirildiği veya AI'ın bunlardan otomatik öğrendiği anlamına gelmez. Henüz otomatik video analizi ya da eğitilmiş profesyonel model yoktur. Replay Lab şu anda kaynak havuzunu ve veri hazırlama altyapısını gösterir.
+> Önemli: Video bağlantılarının eklenmesi, videoların indirildiği veya AI'ın bunlardan otomatik öğrendiği anlamına gelmez. Henüz otomatik video analizi ya da gerçek maç görüntüleriyle eğitilmiş model yoktur. Replay Lab şu anda kaynak havuzunu ve veri hazırlama altyapısını gösterir.
 
 ## Replay Learning
 
