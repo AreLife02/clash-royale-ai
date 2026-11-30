@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "build": "tsc --noEmit && vite build && tsc -p tsconfig.electron.json",
+    "dist:win": "npm run build && electron-builder --win --x64",
     "start": "electron .",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json"
@@ -22,11 +23,20 @@
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",
+    "electron-builder": "^26.0.12",
     "electron": "^33.2.1",
     "typescript": "~5.7.2",
     "vite": "^6.0.5",
     "vitest": "^3.2.4",
     "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.arelife02.clashroyaleai",
+    "productName": "Clash Royale AI",
+    "directories": { "output": "release" },
+    "files": ["dist/**/*", "dist-electron/**/*", "package.json"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true }
   },
   "allowScripts": {
     "electron@33.4.11": true,
