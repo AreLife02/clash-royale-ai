@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import math
 import re
 import zipfile
 from dataclasses import dataclass
@@ -109,7 +110,9 @@ def load_package(path: str | Path, verify_images: bool = True) -> tuple[dict[str
             if verify_images:
                 try:
                     with Image.open(io.BytesIO(data)) as image:
-                        image.verify()
+                        if image.format != "JPEG":
+                            raise ValueError("Görüntü JPEG biçiminde değil.")
+                        image.load()
                 except Exception as exc:
                     raise ValueError(f"JPEG doğrulanamadı: {image_file}") from exc
             record = Record(raw["id"], raw["cardKey"], raw["videoHash"], raw["matchId"], image_file, raw["imageSha256"], raw["sourceId"], raw)
@@ -126,8 +129,8 @@ def split_by_video(records: Iterable[Record], validation_share: float = 0.2, tes
     videos = sorted({record.video_hash for record in records})
     if len(videos) < 2:
         return Split((), (), (), (), (), (), (), ("Video bazlı bölme için en az iki farklı video gerekli.",))
-    validation_count = max(1, round(len(videos) * validation_share)) if validation_share > 0 and len(videos) >= 3 else 0
-    test_count = max(1, min(len(videos) - validation_count - 1, round(len(videos) * test_share)))
+    validation_count = max(1, math.floor(len(videos) * validation_share + 0.5)) if validation_share > 0 and len(videos) >= 3 else 0
+    test_count = max(1, min(len(videos) - validation_count - 1, math.floor(len(videos) * test_share + 0.5)))
     validation_videos = tuple(videos[:validation_count])
     test_videos = tuple(videos[validation_count:validation_count + test_count])
     validation_set, test_set = set(validation_videos), set(test_videos)
