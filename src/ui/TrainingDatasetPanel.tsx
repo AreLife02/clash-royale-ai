@@ -77,6 +77,7 @@ export default function TrainingDatasetPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [coverageTargets, setCoverageTargets] = useState<Record<string, Partial<CardCoverageTarget>>>(loadCoverageTargets);
+  const [coverageTargetDrafts, setCoverageTargetDrafts] = useState<Record<string, string>>({});
   const [training, setTraining] = useState(false);
   const storeLoaded = dataset.loaded;
 
@@ -100,13 +101,24 @@ export default function TrainingDatasetPanel({
   const coverage = useMemo(() => assessDatasetCoverage(records, cards, availableSources, { targets: coverageTargets }), [records, availableSources, coverageTargets]);
   const split = useMemo(() => splitDatasetByVideo(records), [records]);
 
-  function updateCardTarget(cardKey: string, value: number) {
-    const images = Math.max(1, Math.min(10000, Math.round(value) || DEFAULT_CARD_TARGET));
+  function updateCardTarget(cardKey: string, value: string) {
+    setCoverageTargetDrafts(previous => ({ ...previous, [cardKey]: value }));
+    if (!value.trim()) return;
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return;
+    const images = Math.max(1, Math.min(10000, Math.round(numeric)));
     setCoverageTargets(previous => {
       const next = { ...previous, [cardKey]: { ...(previous[cardKey] ?? {}), images } };
       localStorage.setItem(COVERAGE_TARGETS_KEY, JSON.stringify(next));
       return next;
     });
+  }
+  function finishCardTargetEdit(cardKey: string, currentValue: number) {
+    const draft = coverageTargetDrafts[cardKey];
+    if (draft === undefined) return;
+    if (!draft.trim() || !Number.isFinite(Number(draft))) {
+      setCoverageTargetDrafts(previous => ({ ...previous, [cardKey]: String(currentValue) }));
+    }
   }
 
   async function buildFromSamples() {
@@ -282,7 +294,7 @@ export default function TrainingDatasetPanel({
               <span role="cell">{row.totalImages}/{row.images} görüntü</span>
               <span role="cell">{row.approvedSamples} onaylı</span>
               <span role="cell">{row.videoCount} video · {row.matchCount} maç</span>
-              <label role="cell">Hedef <input aria-label={`${row.name} görüntü hedefi`} type="number" min="1" max="10000" value={row.images} onChange={event => updateCardTarget(row.cardKey, Number(event.target.value))} /></label>
+              <label role="cell">Hedef <input aria-label={`${row.name} görüntü hedefi`} type="number" min="1" max="10000" value={coverageTargetDrafts[row.cardKey] ?? String(row.images)} onChange={event => updateCardTarget(row.cardKey, event.target.value)} onBlur={() => finishCardTargetEdit(row.cardKey, row.images)} /></label>
               <span role="cell" className="coverage-status">{row.status === 'sufficient' ? 'Yeterli' : row.status === 'missing' ? 'Eksik' : 'Yetersiz'}</span>
             </div>)}
           </div>
