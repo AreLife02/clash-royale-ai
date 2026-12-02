@@ -1,31 +1,47 @@
-# Clash Royale AI
+# CR OTO — Autonomous Clash Royale AI
 
-Windows masaüstü için geliştirilen, önce 1v1 maç stratejisi analizine odaklanan bir prototip.
+CR OTO'nun nihai amacı, **Clash Royale'i kendi başına oynayabilen bir yapay zekâ geliştirmek.**
 
-## Şu anki durum
+Oyuncu maçı başlatıp yapay zekâyı izler. Yapay zekâ ise oyun ekranını takip eder, savaşın durumunu anlar, kendi stratejik kararlarını verir ve uygun hamleleri oyun arayüzüne göndererek maçı insan müdahalesi olmadan oynamayı hedefler.
 
-- Electron + React + TypeScript masaüstü uygulaması
-- Manuel maç durumu girişi ve açıklanabilir başlangıç strateji sezgiseli
-- Kart kataloğu ve kart döngüsü / rakip döngüsü / iksir / eşleşme modülleri
-- Replay Lab: sekiz doğrulanmış video bağlantısı, JSON olay içe aktarma/yerel saklama ve FFmpeg ile yerel videodan 2/5/10 saniye aralıklı kare çıkarımı (varsayılan 5 saniye, 900 kare sınırı, kaynak videonun gerçek kare zaman damgaları)
-- Replay event şeması: kart oynama, kule hasarı, kule yıkımı, iksir aşaması ve maç sonucu
-- Kaynak ve olay doğrulaması; yalnızca insan tarafından doğrulanmış kart olayları öğrenme kapsamına girer
-- GitHub Actions: typecheck, Vitest ve üretim derlemesi
+## Nihai hedef
 
-> Önemli: Video bağlantılarının eklenmesi, videoların indirildiği veya AI'ın bunlardan otomatik öğrendiği anlamına gelmez. Henüz otomatik video analizi ya da eğitilmiş profesyonel model yoktur. Replay Lab şu anda kaynak havuzunu ve veri hazırlama altyapısını gösterir.
+- **Oyunu algılama:** Arena, kuleler, iksir miktarı, eldeki kartlar, rakibin hamleleri ve savaş durumunu ekrandan tanımak.
+- **Karar verme:** Hangi kartın ne zaman ve nereye oynanacağını; savunma, saldırı ve iksir yönetimini belirlemek.
+- **Oyunu kontrol etme:** Seçilen kartı doğru zamanda ve doğru konuma uygulamak.
+- **Strateji geliştirme:** Maç sonuçlarını ve doğrulanmış oyun verilerini kullanarak karar politikasını iyileştirmek.
+- **Bağımsız oynama:** Maçı baştan sona mümkün olduğunca insan müdahalesi olmadan yönetmek.
 
-## Replay Learning
+## Nasıl çalışması hedefleniyor?
 
-Ayrıntılar için [docs/replay-learning.md](docs/replay-learning.md) dosyasına bak.
+1. Ekran görüntüsünden oyun durumunu çıkarır.
+2. Mevcut durumu ve rakibin olası tehditlerini değerlendirir.
+3. Stratejisine göre bir sonraki hamleyi seçer.
+4. Hamleyi oyun arayüzüne uygular.
+5. Sonucu gözlemleyip sonraki kararını günceller.
+6. Doğrulanmış maç verileriyle zaman içinde gelişir.
 
-Kaynaklar [src/learning/sources.ts](src/learning/sources.ts) içinde tutulur. Her kayıt video kimliği, kanal, oyuncular, arketip etiketleri, yayın tarihi ve doğrulanmışsa süre bilgisi içerir.
+## Mevcut geliştirme aşaması
 
-Olay verileri [src/learning/types.ts](src/learning/types.ts) şemasını izler. JSON olay dizileri [src/learning/import.ts](src/learning/import.ts) ile doğrulanabilir. Makine tarafından önerilen olaylar insan kontrolünden geçmeden doğrulanmış eğitim verisi sayılmaz.
+Proje henüz kendi başına maç oynayabilen tamamlanmış bir yapay zekâ değildir. Şu an hedefe ulaşmak için gereken temel altyapı geliştirilmektedir:
 
-Başlangıç kaynakları:
-- Profesyonel maçlar: CRL 2025/2026 ve Dünya Finalleri
-- Deste oynanışları: özellikle uzun 2.6 Hog Cycle videosu, Royal Giant ve çoklu arketip eşleşmeleri
-- Etiketlenen arketipler: Hog 2.6, Log Bait, X-Bow, Golem, LavaLoon, Miner Control, Graveyard ve Royal Giant
+- Windows masaüstü uygulaması (Electron, React ve TypeScript)
+- Kart kataloğu ve kart/deste döngüsü, iksir ve eşleşme analiz modülleri
+- Replay Lab ile maç videosu ve olay verisi hazırlama altyapısı
+- İnsan tarafından doğrulanan maç olayları ve görüntülerinden veri kümesi oluşturma
+- Model eğitimi, sınıflandırıcı değerlendirmesi ve veri doğrulama çalışmaları
+
+**Önemli:** Mevcut sürümün oyuna otomatik hamle gönderdiği veya kendi başına maç oynadığı iddia edilmez. Ekranı algılama, güvenilir karar verme ve oyun kontrolünü birleştiren otonom oyuncu henüz geliştirme hedefidir.
+
+## Geliştirme yol haritası
+
+1. **Güvenilir algılama:** Kartları, iksiri, kuleleri, oyun alanını ve maç olaylarını doğru tanımak.
+2. **Gerçek maç verisi:** İnsan tarafından doğrulanmış görüntü ve olaylardan güvenilir eğitim/veri seti oluşturmak.
+3. **Model değerlendirmesi:** Kart tanıma ve oyun durumu çıkarımını ayrılmış gerçek maç verileri üzerinde ölçmek.
+4. **Strateji ajanı:** Oyun durumuna göre kart ve konum seçen, savunma/saldırı kararları veren politika geliştirmek.
+5. **Oyun kontrolü:** Seçilen hamleleri kontrollü biçimde oyun arayüzüne uygulamak.
+6. **Uçtan uca test:** Yapay zekânın maçları baştan sona oynayabildiğini ve performansını gerçekçi testlerle doğrulamak.
+7. **Sürekli gelişim:** Sonuçları analiz ederek stratejiyi ve karar kalitesini iyileştirmek.
 
 ## Geliştirme
 
@@ -44,13 +60,6 @@ npm test
 npm run build
 ```
 
-## Sıradaki teknik aşamalar
+## Proje ilkesi
 
-1. Çıkarılan kareleri Replay Lab içinde önizleme ve zaman damgasıyla gösterme.
-2. Kart tanıma önerileri ve güven/provenance bilgisi.
-3. İnsan düzeltmesi sonrası olayların eğitim kümesine alınması.
-4. Maç bazında ayrılmış eğitim/doğrulama verisiyle arketip politikalarının değerlendirilmesi.
-
-## Güvenli kullanım
-
-Uygulama analiz ve antrenman koçu olarak tasarlanmıştır. Oyuna otomatik hamle göndermez, hesap kimlik bilgisi istemez ve oyun istemcisini kontrol etmez.
+Öncelik gösterişli bir demo değil, gerçekten çalışan ve ölçülebilen otonom bir oyuncu geliştirmektir. Model başarısı veya maç kazanma performansı, gerçek veriler ve tekrarlanabilir testlerle doğrulanmadan iddia edilmez.
