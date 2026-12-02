@@ -33,19 +33,6 @@ Proje henüz kendi başına maç oynayabilen tamamlanmış bir yapay zekâ deği
 
 **Önemli:** Mevcut sürümün oyuna otomatik hamle gönderdiği veya kendi başına maç oynadığı iddia edilmez. Ekranı algılama, güvenilir karar verme ve oyun kontrolünü birleştiren otonom oyuncu henüz geliştirme hedefidir.
 
-## Replay Learning and verified data
-
-Replay Lab prepares match videos and human-reviewed replay data. It does not download videos or automatically treat machine suggestions as verified events.
-
-- Sources are maintained in [src/learning/sources.ts](src/learning/sources.ts), with video identity, channel, players, archetypes, publication date and duration metadata when verified.
-- Replay events follow [src/learning/types.ts](src/learning/types.ts) and are validated through [src/learning/import.ts](src/learning/import.ts).
-- Only human-confirmed card-play events enter replay learning metrics; seeing a card in hand is kept separate from confirming that it was played.
-- The video-based dataset pipeline packages human-verified card images with source video hash, extraction session, frame timestamp, player side, slot, crop and image SHA-256 provenance.
-- Dataset quality and video-held-out split reports are used to detect missing provenance, imbalance, duplicate images and train/test leakage.
-- The Python baseline trains only when the dataset and held-out partitions meet explicit requirements. No real-model accuracy or win-rate claim is made before real dataset/checkpoint validation.
-
-For implementation details, see [docs/replay-learning.md](docs/replay-learning.md), [docs/real-match-data-pipeline.md](docs/real-match-data-pipeline.md), and [docs/training-image-dataset.md](docs/training-image-dataset.md).
-
 ## Geliştirme yol haritası
 
 1. **Güvenilir algılama:** Kartları, iksiri, kuleleri, oyun alanını ve maç olaylarını doğru tanımak.
