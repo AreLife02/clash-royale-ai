@@ -221,10 +221,13 @@ export function mergeDatasetRecords(
       if (previous.id === record.id && previous.cardKey === record.cardKey && previous.imageSha256 === record.imageSha256) {
         skipped += 1;
       } else if (previous.cardKey === record.cardKey) {
-        // The same labelled slot was re-cropped by a human. Keep only the newest
-        // verified crop so one frame/slot has one canonical training image.
-        byIdentity.set(identity, record);
-        replaced += 1;
+        // Never let an older exported crop overwrite a later human correction.
+        if (Date.parse(record.verifiedAt) > Date.parse(previous.verifiedAt)) {
+          byIdentity.set(identity, record);
+          replaced += 1;
+        } else {
+          skipped += 1;
+        }
       } else {
         errors.push(`Aynı kare ve yuva için çakışan etiket: ${record.frameFileName} (${record.cardKey} / ${previous.cardKey})`);
       }
