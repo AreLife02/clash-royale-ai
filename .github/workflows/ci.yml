@@ -13,7 +13,83 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: npm install --no-audit --no-fund
+      - run: python -m pip install --disable-pip-version-check -r python/requirements.txt
+      - name: Require PyTorch and verify three training integration tests run
+        env:
+          PYTHONPATH: python:python/tests
+        run: |
+          python -c "import torch, PIL, numpy; print('torch', torch.__version__); print('Pillow', PIL.__version__); print('NumPy', numpy.__version__)"
+          cache_dir="$(mktemp -d)"
+          trap 'rm -rf "$cache_dir"' EXIT
+          export PYTHONPYCACHEPREFIX="$cache_dir"
+          export PYTHONDONTWRITEBYTECODE=1
+          stdout_file="$cache_dir/unittest-stdout.log"
+          stderr_file="$cache_dir/unittest-stderr.log"
+          if ! python -B -m unittest -v \
+            test_training.TrainingIntegrationTests.test_train_checkpoint_reload_and_inference_abstention \
+            test_training.TrainingIntegrationTests.test_invalid_dataset_has_no_metrics \
+            test_training.TrainingIntegrationTests.test_insufficient_dataset_has_no_metrics \
+            >"$stdout_file" 2>"$stderr_file"; then
+            cat "$stderr_file"
+            cat "$stdout_file"
+            exit 1
+          fi
+          cat "$stderr_file"
+          cat "$stdout_file"
+          python -B - "$stderr_file" <<'PY'
+          from collections import Counter
+          import re
+          import sys
+
+          expected = {
+              "test_train_checkpoint_reload_and_inference_abstention",
+              "test_invalid_dataset_has_no_metrics",
+              "test_insufficient_dataset_has_no_metrics",
+          }
+          output = open(sys.argv[1], encoding="utf-8").read()
+          lines = output.splitlines()
+          result_lines = [line for line in lines if line.startswith("test_")]
+          if len(result_lines) != 3:
+              raise SystemExit(f"Beklenen 3 unittest sonuç satırı; bulunan: {len(result_lines)}")
+
+          result_pattern = re.compile(r"^(test_[A-Za-z0-9_]+) \(([^()]*)\) \.\.\. (ok|FAIL|ERROR|skipped(?: .*)?)$")
+          observed = Counter()
+          for line in result_lines:
+              match = result_pattern.fullmatch(line)
+              if not match:
+                  raise SystemExit(f"Beklenmeyen unittest verbose satırı: {line!r}")
+              method, qualified_name, status = match.groups()
+              expected_qualified_name = f"test_training.TrainingIntegrationTests.{method}"
+              if method not in expected or qualified_name != expected_qualified_name:
+                  raise SystemExit(f"Beklenmeyen test çalıştı: {qualified_name}")
+              observed[method] += 1
+              if status != "ok":
+                  raise SystemExit(f"Test başarılı 'ok' sonucu vermedi: {qualified_name}: {status}")
+
+          if observed != Counter({name: 1 for name in expected}):
+              raise SystemExit(f"Test adları tam birer kez çalışmadı: {dict(observed)}")
+          summaries = [line for line in lines if line.startswith("Ran ")]
+          if len(summaries) != 1 or not re.fullmatch(r"Ran 3 tests in [0-9]+(?:\.[0-9]+)?s", summaries[0]):
+              raise SystemExit(f"Beklenen 'Ran 3 tests' özeti yok: {summaries}")
+          if any("skipped=" in line or line.startswith("OK (skipped") for line in lines):
+              raise SystemExit("PyTorch entegrasyon testlerinden biri veya daha fazlası atlandı.")
+          if lines[-1:] != ["OK"]:
+              raise SystemExit("Unittest çıktısı tam 'OK' sonucu ile bitmedi.")
+          print("CI doğrulaması geçti: mevcut üç test birer kez 'ok' oldu; skip yok.")
+          PY
+      - name: Run full Python unittest suite
+        env:
+          PYTHONPATH: python
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          cache_dir="$(mktemp -d)"
+          trap 'rm -rf "$cache_dir"' EXIT
+          export PYTHONPYCACHEPREFIX="$cache_dir"
+          python -B -m unittest discover -s python/tests -v
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

@@ -1,5 +1,5 @@
 export type ReplaySourceKind = 'professional-match' | 'deck-gameplay' | 'multi-archetype';
-export type Archetype = 'hog-2.6' | 'log-bait' | 'x-bow' | 'golem' | 'lava-loon' | 'miner-control' | 'graveyard' | 'royal-giant' | 'general';
+export type Archetype = 'hog-2.6' | 'log-bait' | 'x-bow' | 'golem' | 'lava-loon' | 'miner-control' | 'graveyard' | 'royal-giant' | 'pekka-bridge-spam' | 'general';
 export type ReplaySource = {
   id: string; title: string; url: string; videoId: string; channel: string;
   kind: ReplaySourceKind; players: string[]; archetypes: Archetype[];

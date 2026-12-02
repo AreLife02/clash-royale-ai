@@ -21,8 +21,26 @@ describe('append card visual samples', () => {
     expect(appendCardVisualSample(existing, sample('knight'))).toBe(existing);
   });
 
-  it('keeps the newest samples within the configured bound', () => {
+  it('does not delete older samples when the historical bound is reached', () => {
     const result = appendCardVisualSample([sample('a'), sample('b')], sample('c'), 2);
-    expect(result.map(item => item.id)).toEqual(['b', 'c']);
+    expect(result.map(item => item.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('preserves all 300 existing samples and the new sample', () => {
+    const existing = Array.from({ length: 300 }, (_, index) => sample(`sample-${index}`));
+    const result = appendCardVisualSample(existing, sample('sample-300'), 300);
+    expect(result).toHaveLength(301);
+    expect(result[0].id).toBe('sample-0');
+    expect(result[300].id).toBe('sample-300');
+  });
+
+  it('keeps the old sample when a legacy producer reuses its id with a new crop', () => {
+    const oldSample = { ...sample('same'), region: { x: 0.4, y: 0.7, width: 0.07, height: 0.2 } };
+    const newSample = { ...oldSample, region: { x: 0.5, y: 0.7, width: 0.07, height: 0.2 } };
+    const result = appendCardVisualSample([oldSample], newSample, 10);
+    expect(result).toHaveLength(2);
+    expect(result[0].id).toBe('same');
+    expect(result[1].id).not.toBe('same');
+    expect(result[1].region.x).toBe(0.5);
   });
 });
