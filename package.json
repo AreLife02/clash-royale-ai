@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json"
   },
   "dependencies": {
+    "jpeg-js": "0.4.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
@@ -33,11 +34,33 @@
   "build": {
     "appId": "com.arelife02.clashroyaleai",
     "productName": "Clash Royale AI",
-    "directories": { "output": "release" },
-    "files": ["dist/**/*", "dist-electron/**/*", "python/**/*", "package.json"],
-    "asarUnpack": ["python/**/*"],
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true }
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "python/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "asarUnpack": [
+      "python/**/*"
+    ]
   },
   "allowScripts": {
     "electron@33.4.11": true,
