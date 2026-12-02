@@ -74,7 +74,6 @@ export async function buildDatasetRecords(
   const excluded: DatasetExclusion[] = [];
   if (!Array.isArray(samples)) return { records, images, excluded: [{ sampleId: '', reason: 'missing-card-label' }] };
 
-  const verifiedAt = options.verifiedAt ?? new Date().toISOString();
   const seenSampleIds = new Set<string>();
   const identityToCard = new Map<string, string>();
   const identityToCrops = new Map<string, Set<string>>();
@@ -199,7 +198,7 @@ export async function buildDatasetRecords(
       imageSha256,
       imageBytes: crop.bytes.length,
       sourceFrameSha256: frameHash.sha256,
-      verifiedAt: Number.isFinite(Date.parse(sample.createdAt)) ? sample.createdAt : new Date().toISOString()
+      verifiedAt: options.verifiedAt ?? (Number.isFinite(Date.parse(sample.createdAt)) ? sample.createdAt : new Date().toISOString())
     });
     images.set(id, crop.bytes);
   }
