@@ -17,7 +17,7 @@ async function discardOutput(directory: string): Promise<void> {
   try { await rm(directory, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
 }
 
-async function findExistingExtraction(videoId: string): Promise<{ sessionId: string; videoId: string; frameCount: number; intervalSeconds: 2 | 5 | 10; frameLimitReached: boolean; frames: Array<{ fileName: string; timestampMs: number }>; manifestPath: string } | null> {
+async function findExistingExtraction(videoId: string, requestedInterval: 2 | 5 | 10): Promise<{ sessionId: string; videoId: string; frameCount: number; intervalSeconds: 2 | 5 | 10; frameLimitReached: boolean; frames: Array<{ fileName: string; timestampMs: number }>; manifestPath: string } | null> {
   const root = path.join(app.getPath('userData'), 'replay-frames');
   try {
     const directories = await readdir(root, { withFileTypes: true });
@@ -25,7 +25,7 @@ async function findExistingExtraction(videoId: string): Promise<{ sessionId: str
       const manifestPath = path.join(root, directory.name, 'manifest.json');
       try {
         const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as { videoId?: string; intervalSeconds?: 2 | 5 | 10; frames?: Array<{ fileName: string; timestampMs: number }> };
-        if (manifest.videoId !== videoId || !Array.isArray(manifest.frames) || !manifest.frames.length) continue;
+        if (manifest.videoId !== videoId || (manifest.intervalSeconds ?? 5) !== requestedInterval || !Array.isArray(manifest.frames) || !manifest.frames.length) continue;
         return { sessionId: directory.name, videoId, frameCount: manifest.frames.length, intervalSeconds: manifest.intervalSeconds ?? 5, frameLimitReached: manifest.frames.length >= MAX_EXTRACTED_FRAMES, frames: manifest.frames, manifestPath };
       } catch { /* Ignore incomplete or unrelated extraction folders. */ }
     }
@@ -43,7 +43,7 @@ async function selectAndExtractFrames(requestedInterval: unknown = DEFAULT_FRAME
   if (selection.canceled || !selection.filePaths[0]) return { cancelled: true };
 
   const videoId = await hashVideoFile(selection.filePaths[0]);
-  const existing = await findExistingExtraction(videoId);
+  const existing = await findExistingExtraction(videoId, intervalSeconds);
   if (existing) return { cancelled: false, ...existing, reused: true };
   const sessionId = String(Date.now());
   const outputDirectory = path.join(app.getPath('userData'), 'replay-frames', sessionId);
@@ -212,16 +212,21 @@ async function startCardModelTraining() {
   try { await readFile(dataset); } catch { return { status: 'dataset-missing', error: 'Eğitim veri seti bulunamadı. Önce doğrulanmış JPEG ZIP veri setini oluşturun.' }; }
   await mkdir(outputDir, { recursive: true });
   const python = process.env.CLASH_ROYALE_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-  const pythonRoot = path.join(app.getAppPath(), 'python');
+  const pythonWorkingDirectory = app.isPackaged ? path.join(process.resourcesPath, 'app.asar.unpacked') : app.getAppPath();
+  const pythonRoot = path.join(pythonWorkingDirectory, 'python');
   const smokeArgs = process.env.CR_TRAINING_SMOKE === '1' ? ['--epochs', '1', '--image-size', '16', '--min-records', '1', '--min-videos', '3', '--cpu'] : [];
   try {
     await execFileAsync(python, ['-m', 'clash_royale_ml.train', '--dataset', dataset, '--output-dir', outputDir, ...smokeArgs], {
-      cwd: app.getAppPath(),
+      cwd: pythonWorkingDirectory,
       env: { ...process.env, PYTHONPATH: [pythonRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) },
       timeout: 2 * 60 * 60 * 1000,
       maxBuffer: 32 * 1024 * 1024
     });
   } catch (error) {
+    try {
+      const result = JSON.parse(await readFile(path.join(outputDir, 'training-result.json'), 'utf8')) as { status?: string; reason?: string };
+      return { status: result.status ?? 'process-error', runId, outputDir, result, reportPath: path.join(outputDir, 'training-report.md') };
+    } catch { /* No structured result exists; return the process failure below. */ }
     return { status: 'process-error', runId, outputDir, error: `Python eğitim süreci başarısız oldu: ${String(error).slice(0, 300)}` };
   }
   try {
