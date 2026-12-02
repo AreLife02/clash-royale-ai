@@ -31,17 +31,6 @@ function timestampLabel(timestampMs: number): string {
 const STORAGE_KEY = 'clash-royale-ai.replay-events.v1';
 const DISCOVERY_STORAGE_KEY = 'clash-royale-ai.replay-discovery.v1';
 const DISCOVERY_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-function loadSavedEvents(): ReplayEvent[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const result = importReplayEvents(raw, new Set(replaySources.map(source => source.id)));
-    return result.errors.length ? [] : result.events;
-  } catch {
-    return [];
-  }
-}
-type FrameImage = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
 function loadDiscoveredSources(): DiscoveredReplaySource[] {
   try {
     const raw = JSON.parse(localStorage.getItem(DISCOVERY_STORAGE_KEY) ?? '[]');
@@ -49,10 +38,22 @@ function loadDiscoveredSources(): DiscoveredReplaySource[] {
     return Array.isArray(raw) ? raw.filter(source => source && typeof source.videoId === 'string' && typeof source.discoveredAt === 'string' && Date.parse(source.discoveredAt) >= cutoff) : [];
   } catch { return []; }
 }
+function loadSavedEvents(sources: readonly ReplaySource[]): ReplayEvent[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const result = importReplayEvents(raw, new Set(sources.map(source => source.id)));
+    return result.errors.length ? [] : result.events;
+  } catch {
+    return [];
+  }
+}
+type FrameImage = { fileName: string; timestampMs: number; dataUrl?: string; error?: string };
 
 export default function ReplayLab() {
   const [eventJson, setEventJson] = useState('[]');
-  const [events, setEvents] = useState<ReplayEvent[]>(loadSavedEvents);
+  const [discoveredSources, setDiscoveredSources] = useState<DiscoveredReplaySource[]>(loadDiscoveredSources);
+  const [events, setEvents] = useState<ReplayEvent[]>(() => loadSavedEvents([...replaySources, ...discoveredSources]));
   const [importFeedback, setImportFeedback] = useState<string[]>([]);
   const [feedbackIsError, setFeedbackIsError] = useState(false);
   const [frameFeedback, setFrameFeedback] = useState('');
@@ -66,7 +67,6 @@ export default function ReplayLab() {
   const [framePage, setFramePage] = useState(0);
   const [frameImages, setFrameImages] = useState<FrameImage[]>([]);
   const [selectedFrame, setSelectedFrame] = useState<FrameImage | null>(null);
-  const [discoveredSources, setDiscoveredSources] = useState<DiscoveredReplaySource[]>(loadDiscoveredSources);
   const [discoveryApiKey, setDiscoveryApiKey] = useState('');
   const [discoveryQueryIndex, setDiscoveryQueryIndex] = useState(0);
   const [discoveryDays, setDiscoveryDays] = useState(30);
