@@ -78,6 +78,8 @@ def evaluate(model, loader, criterion, device, class_count: int):
 
 def train(args: argparse.Namespace) -> dict:
     output = Path(args.output_dir)
+    if not isinstance(args.epochs, int) or args.epochs < 1:
+        return empty_result("invalid-config", "Epoch sayısı en az 1 olmalı; checkpoint değiştirilmedi.", {"records": 0, "classes": 0, "videos": 0, "splitRecords": {}, "leakage": []}, output)
     try:
         import torch
         from torch.utils.data import DataLoader
@@ -90,12 +92,16 @@ def train(args: argparse.Namespace) -> dict:
     except Exception as exc:
         return empty_result("dataset-invalid", f"Dataset yüklenemedi; eğitim başlatılmadı: {exc}", {"records": 0, "classes": 0, "videos": 0, "splitRecords": {}, "leakage": []}, output)
     split = split_by_video(records, args.validation_share, args.test_share)
-    labels_by_key = {key: index for index, key in enumerate(sorted({record.card_key for record in records}))}
-    dataset_summary = {"records": len(records), "classes": len(labels_by_key), "videos": len({record.video_hash for record in records}), "splitRecords": {"train": len(split.train), "validation": len(split.validation), "test": len(split.test)}, "splitVideos": {"train": list(split.train_videos), "validation": list(split.validation_videos), "test": list(split.test_videos)}, "leakage": list(split.leakage), "labels": labels_by_key, "manifestExportedAt": manifest.get("exportedAt")}
+    all_labels = {record.card_key for record in records}
+    train_labels = {record.card_key for record in split.train}
+    missing_train_labels = sorted(all_labels - train_labels)
+    labels_by_key = {key: index for index, key in enumerate(sorted(train_labels))}
+    dataset_summary = {"records": len(records), "classes": len(labels_by_key), "datasetClasses": len(all_labels), "videos": len({record.video_hash for record in records}), "splitRecords": {"train": len(split.train), "validation": len(split.validation), "test": len(split.test)}, "splitVideos": {"train": list(split.train_videos), "validation": list(split.validation_videos), "test": list(split.test_videos)}, "leakage": list(split.leakage), "labels": labels_by_key, "manifestExportedAt": manifest.get("exportedAt")}
     blockers = list(split.blockers)
     if len(records) < args.min_records: blockers.append(f"En az {args.min_records} doğrulanmış görüntü gerekli (mevcut: {len(records)}).")
     if len(labels_by_key) < args.min_classes: blockers.append(f"En az {args.min_classes} kart sınıfı gerekli (mevcut: {len(labels_by_key)}).")
     if dataset_summary["videos"] < args.min_videos: blockers.append(f"En az {args.min_videos} farklı video gerekli (mevcut: {dataset_summary['videos']}).")
+    if missing_train_labels: blockers.append(f"Eğitim bölümünde pozitif örneği olmayan sınıflar var: {', '.join(missing_train_labels)}.")
     test_labels = {record.card_key for record in split.test}
     missing_test_labels = sorted(set(labels_by_key) - test_labels)
     if missing_test_labels: blockers.append(f"Held-out test bölümünde sınıf yok: {', '.join(missing_test_labels)}.")
@@ -142,9 +148,11 @@ def main() -> int:
     parser.add_argument("--min-records", type=int, default=100); parser.add_argument("--min-classes", type=int, default=2); parser.add_argument("--min-videos", type=int, default=3)
     parser.add_argument("--seed", type=int, default=42); parser.add_argument("--cpu", action="store_true")
     args = parser.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     result = train(args)
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 0
+    return 0 if result.get("status") == "trained" else 1
 
 
 if __name__ == "__main__":
