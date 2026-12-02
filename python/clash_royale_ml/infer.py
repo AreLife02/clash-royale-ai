@@ -16,7 +16,7 @@ def predict(checkpoint_path: str | Path, image_path: str | Path, threshold: floa
         import torch
     except ImportError as exc:
         raise RuntimeError("PyTorch eksik. requirements.txt içindeki bağımlılıkları kurun.") from exc
-    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     if checkpoint.get("modelName") != MODEL_NAME:
         raise ValueError("Checkpoint model adı bu inference runtime ile uyumlu değil.")
     labels = {int(value): key for key, value in checkpoint["labels"].items()}
