@@ -46,8 +46,9 @@ describe('dataset coverage manager', () => {
       record({ id: '2'.repeat(32), timestampMs: 2000, imageSha256: 'f'.repeat(64) }),
       record({ id: '3'.repeat(32), timestampMs: 3000, imageSha256: 'f'.repeat(64) }),
     ], cards, sources, { defaultTarget: { images: 1, videos: 1, matches: 1 } });
-    expect(report.totalImages).toBe(3);
+    expect(report.totalImages).toBe(2);
     expect(report.duplicateGroups.some(group => group.kind === 'same-frame-slot')).toBe(true);
     expect(report.duplicateGroups.some(group => group.kind === 'exact-image')).toBe(true);
+    expect(report.duplicateGroups.find(group => group.kind === 'exact-image')?.recordIds).toHaveLength(2);
   });
 });
