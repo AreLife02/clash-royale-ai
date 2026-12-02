@@ -73,7 +73,7 @@ export function assessDatasetCoverage(
     const matches = new Set(uniqueItems.map(item => `${item.videoHash}:${item.matchId}`));
     const players = new Set<string>();
     const decks = new Set<string>();
-    for (const item of items) {
+    for (const item of uniqueItems) {
       const source = sourceById.get(item.sourceId);
       for (const player of source?.players ?? []) players.add(player.trim().toLowerCase());
       for (const archetype of source?.archetypes ?? []) decks.add(archetype);
