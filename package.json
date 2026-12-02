@@ -35,6 +35,7 @@
     "productName": "Clash Royale AI",
     "directories": { "output": "release" },
     "files": ["dist/**/*", "dist-electron/**/*", "python/**/*", "package.json"],
+    "asarUnpack": ["python/**/*"],
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
     "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true }
   },
