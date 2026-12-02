@@ -199,12 +199,12 @@ export async function buildDatasetRecords(
       imageSha256,
       imageBytes: crop.bytes.length,
       sourceFrameSha256: frameHash.sha256,
-      verifiedAt
+      verifiedAt: Number.isFinite(Date.parse(sample.createdAt)) ? sample.createdAt : new Date().toISOString()
     });
     images.set(id, crop.bytes);
   }
 
   records.sort((left, right) =>
-    left.timestampMs - right.timestampMs || left.cardKey.localeCompare(right.cardKey) || left.id.localeCompare(right.id));
+    left.timestampMs - right.timestampMs || left.cardKey.localeCompare(right.cardKey) || Date.parse(left.verifiedAt) - Date.parse(right.verifiedAt));
   return { records, images, excluded };
 }
