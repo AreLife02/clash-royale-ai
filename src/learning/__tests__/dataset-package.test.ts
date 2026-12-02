@@ -154,13 +154,37 @@ describe('dataset merge', () => {
       crop: { ...records[0].crop, x: records[0].crop.x + 0.01 },
       pixelCrop: { ...records[0].pixelCrop, x: records[0].pixelCrop.x + 10 },
       imageFile: `images/${'e'.repeat(32)}.jpg`,
-      imageSha256: 'd'.repeat(64)
+      imageSha256: 'd'.repeat(64),
+      verifiedAt: '2026-12-01T00:00:00.000Z'
     };
     const merged = mergeDatasetRecords(existing, [corrected]);
     expect(merged.errors).toEqual([]);
     expect(merged.added).toBe(0);
     expect(merged.replaced).toBe(1);
     expect(merged.records).toEqual([corrected]);
+  });
+
+  it('does not let an older exported crop overwrite a newer local correction', async () => {
+    const { records } = await buildRecords();
+    const newer: DatasetImageRecord = {
+      ...records[0],
+      id: 'a'.repeat(32),
+      imageFile: `images/${'a'.repeat(32)}.jpg`,
+      imageSha256: 'a'.repeat(64),
+      verifiedAt: '2026-12-02T00:00:00.000Z'
+    };
+    const older: DatasetImageRecord = {
+      ...records[0],
+      id: 'b'.repeat(32),
+      imageFile: `images/${'b'.repeat(32)}.jpg`,
+      imageSha256: 'b'.repeat(64),
+      verifiedAt: '2026-11-29T00:00:00.000Z'
+    };
+    const merged = mergeDatasetRecords([newer], [older]);
+    expect(merged.errors).toEqual([]);
+    expect(merged.replaced).toBe(0);
+    expect(merged.skipped).toBe(1);
+    expect(merged.records).toEqual([newer]);
   });
 
   it('keeps existing data untouched when the same frame and slot has another label', async () => {
